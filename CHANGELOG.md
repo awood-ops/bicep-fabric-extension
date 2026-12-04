@@ -32,8 +32,8 @@ and read back off the assembly at startup. Tags are `vMAJOR.MINOR.PATCH` and mat
 ### Changed
 
 - `deploy/tenant-settings.all.bicepparam` becomes `deploy/tenant-settings.baseline.bicepparam` and
-  now asserts the recommended posture instead of a snapshot. Of 171 settings it asserts 108, leaves
-  58 commented out as `DECIDE`, and excludes the 5 Advanced networking ones, which need their own
+  now asserts the recommended posture instead of a snapshot. Of 189 settings it asserts 181, leaves
+  3 commented out as `DECIDE`, and excludes the 5 Advanced networking ones, which need their own
   sequenced rollout rather than a bulk apply.
 - README restructured to lead with what the repo does and why, a worked Bicep example, and a table of
   the layout rather than a bare list.
@@ -41,7 +41,7 @@ and read back off the assembly at startup. Tags are `vMAJOR.MINOR.PATCH` and mat
   Power BI visuals as Loop components, preview) and `OneLakeCatalogSubItemDiscovery` (index tables and
   columns in OneLake catalog and global search). `OneLakeCatalogSubItemDiscovery` is asserted `on`:
   Microsoft's own text says results are access-trimmed to items the user can already open, so it adds
-  discovery with no new disclosure boundary. `LoopIntegration` is left `decide`: same live,
+  discovery with no new disclosure boundary. `LoopIntegration` was left `decide` (since asserted `on`, below): same live,
   permission-respecting model as the PowerPoint add-in, component stays in-tenant (OneDrive /
   SharePoint Embedded), but it's preview and can't be security-group scoped. Both get a row in
   `docs/tenant-settings-guidance.md`. The regenerated baseline also picks up a Microsoft-side title
@@ -54,7 +54,7 @@ and read back off the assembly at startup. Tags are `vMAJOR.MINOR.PATCH` and mat
   `AllowSendOpenAISubprocessorDataToOtherRegions`, `CatalystTenantAdminSwitch` and
   `FabricManagedIdentityTenantSetting`. The other 15 are new preview item types, Fabric Plan settings,
   `OracleSSO`, and two settings Learn doesn't document yet (`AllowMonitoringDataCollection`,
-  `PolicySetTenantSwitch`), all left `decide`. Each gets a row in `docs/tenant-settings-guidance.md`.
+  `PolicySetTenantSwitch`), left `decide` at the time and classified in the entry below. Each gets a row in `docs/tenant-settings-guidance.md`.
 - `AppBackendTenant`, `ArtifactDatabricksStoragePreview`, `ArtifactMirroredCatalogPreview` and
   `AutomaticallyUsePBIR` weren't returned by the tenant this capture ran against, which isn't the one
   the original baseline came from. Their postures stay in `scripts/baseline.json` until a retirement
@@ -72,8 +72,23 @@ and read back off the assembly at startup. Tags are `vMAJOR.MINOR.PATCH` and mat
   recommendation includes a value (a retention period, the outage notification group, help links) are
   asserted rather than falling back to `DECIDE` when the capture tenant has nothing set. Placeholders
   fail the deploy until replaced, as the security group placeholders already do.
+  `scripts/get-tenant-settings.ps1` reads these values when generating the param file.
+- `docs/tenant-settings-guidance.md` states the principle behind the feature-setting postures (WAF's
+  "disable features that are not required" balanced against the implementation planning warning about
+  workarounds), narrows `Org choice` to settings that need information only you have, quotes the
+  Microsoft source on each reclassified row, and adds the implementation planning, gateway SSO and
+  retention articles to its sources.
 - The baseline now asserts 181, leaves 3 as `DECIDE` (`AdminCustomDisclaimer`, which needs your own
   wording, and two settings Learn doesn't document yet), and excludes 5.
+
+### Breaking
+
+- `CDSAManagement` (Gen1 dataflows) is now asserted `off`. Deploying the baseline stops existing Gen1
+  dataflows being created or used, so inventory and migrate them to Dataflow Gen2 first.
+- The baseline now fails to deploy until more placeholders are filled in: security groups for
+  `StorytellingTenant`, `ExportToImage`, `ExportToMHTML`, `ExportToWord` and `ExportToXML`, the
+  mail-enabled group for `EmailSecurityGroupsOnOutage`, and the four help URLs for
+  `TenantSettingPublishGetHelpInfo`.
 
 ## [0.2.0] - 2026-07-31
 
