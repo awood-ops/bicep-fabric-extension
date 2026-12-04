@@ -35,7 +35,13 @@ resource setting 'TenantSetting' = {
 }
 ```
 
-> Written up in full on the blog: **[awood.tech](https://awood.tech)**
+> Written up in full on the blog: **[Bicep Local Extensions for Microsoft Fabric](https://awood.tech/bicep-local-extensions-for-microsoft-fabric/)**
+
+> [!WARNING]
+> `bicep local-deploy` is an **experimental** Bicep feature, and this is a lab-grade extension rather than a
+> supported product. There's no state file, so a rerun isn't idempotent, and the tenant settings baseline
+> changes tenant-wide behaviour. Try it against a dev tenant first and review every setting before pointing
+> it at production.
 
 ---
 
@@ -226,3 +232,7 @@ This runs as your own identity rather than the SP, so none of the tenant-setting
 If you run this way with `adminObjectId` set to your own object ID (the natural setup, granting yourself workspace admin), the workspace creates fine but the explicit admin-role grant used to 409 since you're already Admin from creating it, and that exception aborted before domain assignment ever ran. Fixed in `WorkspaceHandler.cs`: a 409 on that specific call is now treated as already-satisfied rather than a failure. Tested end to end via this exact path before this note was written.
 
 `bicep local-deploy` has no state file, so retrying a failed or partial deployment can create duplicate domains/workspaces rather than being idempotent. Fabric domains do reject a duplicate display name outright (`409 Conflict`); workspaces don't, so check what already exists before rerunning after a partial failure.
+
+## Licence
+
+[MIT](LICENSE)
