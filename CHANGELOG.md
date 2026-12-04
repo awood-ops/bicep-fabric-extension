@@ -16,8 +16,11 @@ and read back off the assembly at startup. Tags are `vMAJOR.MINOR.PATCH` and mat
 - `docs/tenant-settings-guidance.md`, giving rationale and a preferred posture for all 169 tenant settings,
   grounded in the Fabric tenant settings index, the Well-Architected security guidance, and the
   Microsoft cloud security benchmark baseline for Fabric.
-- `-Sanitise` switch on `scripts/get-tenant-settings.ps1`, replacing security group object IDs and
-  names with placeholders for output destined somewhere public.
+- `-Sanitise` switch on `scripts/get-tenant-settings.ps1`, keeping the tenant's own state out of output
+  destined somewhere public: security group object IDs and names become placeholders, `DECIDE` entries
+  show no current value, delegation flags assert `false`, and typed property values the baseline
+  doesn't supply default to `false` or blank. The weekly drift summary likewise lists only Microsoft's
+  metadata for new settings, not whether they're on in the tenant.
 - `scripts/baseline.json`, a posture per setting, and a `-Baseline` switch that applies it so the
   generated param file asserts the recommended posture rather than capturing current state.
 - `scripts/regenerate-baseline.ps1`, making regeneration one command rather than a remembered set of

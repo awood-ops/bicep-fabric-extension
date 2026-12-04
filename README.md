@@ -180,7 +180,7 @@ Microsoft adds tenant settings continuously, so a baseline is only accurate on t
 1. Reads the live tenant through the read-only admin API.
 2. Compares it against `scripts/baseline.json`.
 3. Regenerates `deploy/tenant-settings.baseline.bicepparam`.
-4. Opens a PR if anything moved, with a summary table of the new settings, which group they're in, and whether they're currently on.
+4. Opens a PR if anything moved, with a summary table of the new settings, which group they're in, and whether they can be scoped to security groups. It never shows the tenant's own values, since the PR is public.
 
 **It never assigns a posture to a new setting.** Posture is a judgement call, so new settings land in the generated file as commented-out `DECIDE` entries, which are inert on deploy. The PR is a prompt to classify them in `baseline.json` and write them up in the guidance, not something to merge blind.
 

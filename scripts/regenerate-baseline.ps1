@@ -5,7 +5,7 @@ Regenerates deploy/tenant-settings.baseline.bicepparam from the live tenant and 
 .DESCRIPTION
 Wraps get-tenant-settings.ps1 with the flags and header the checked-in baseline needs, so
 regenerating is one command rather than a remembered incantation. Always uses -Sanitise: the output
-is committed to a public repo and must never carry real security group object IDs.
+is committed to a public repo and must never carry the tenant's own configuration, group IDs included.
 
 .PARAMETER BaselinePath
 Path to the posture map. Defaults to baseline.json next to this script.
@@ -34,8 +34,8 @@ $header = @'
 // This asserts a posture rather than capturing one. Read before deploying:
 //
 //   - Entries marked DECIDE are commented out. They have no security-driven answer, so the baseline
-//     takes no position and they do nothing on deploy. The current tenant value is shown as a
-//     starting point. Uncomment the ones you want to own.
+//     takes no position and they do nothing on deploy. Uncomment the ones you want to own and set
+//     the value yourself.
 //   - Settings with enabledSecurityGroups carry <placeholder> values on purpose. Fill them in or
 //     the deploy fails, which is preferable to silently enabling something tenant-wide.
 //   - The five Advanced networking settings are deliberately absent. Private Link is the most

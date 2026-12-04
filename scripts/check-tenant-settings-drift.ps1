@@ -89,12 +89,13 @@ if ($added.Count -gt 0) {
     [void]$sb.AppendLine("classified. Add each to ``baseline.json`` as ``off``, ``on``, ``on-scoped``, ``decide``, or ``excluded``,")
     [void]$sb.AppendLine("and document the reasoning in ``docs/tenant-settings-guidance.md``.")
     [void]$sb.AppendLine()
-    [void]$sb.AppendLine('| Setting | Title | Group | Currently | Group-scopable |')
-    [void]$sb.AppendLine('| --- | --- | --- | --- | --- |')
+    # Only Microsoft's metadata goes in the summary. It becomes a PR body and job summary in a public
+    # repo, so the tenant's own value for each setting stays out.
+    [void]$sb.AppendLine('| Setting | Title | Group | Group-scopable |')
+    [void]$sb.AppendLine('| --- | --- | --- | --- |')
     foreach ($s in $added) {
         $sg = if ($s.canSpecifySecurityGroups) { 'yes' } else { 'no' }
-        $cur = if ($s.enabled) { '**on**' } else { 'off' }
-        [void]$sb.AppendLine("| ``$($s.settingName)`` | $($s.title) | $($s.tenantSettingGroup) | $cur | $sg |")
+        [void]$sb.AppendLine("| ``$($s.settingName)`` | $($s.title) | $($s.tenantSettingGroup) | $sg |")
     }
     [void]$sb.AppendLine()
 }
@@ -114,7 +115,7 @@ if ($paramChanged -and $added.Count -eq 0 -and $removed.Count -eq 0) {
     [void]$sb.AppendLine('## Regenerated param file changed')
     [void]$sb.AppendLine()
     [void]$sb.AppendLine('No settings were added or removed, but the generated file differs. Most likely a title change')
-    [void]$sb.AppendLine('or a shifted current value on a `DECIDE` entry. Review the diff.')
+    [void]$sb.AppendLine('or a setting gaining a new option (a delegation scope, a typed property). Review the diff.')
     [void]$sb.AppendLine()
 }
 

@@ -26,9 +26,12 @@ without also pinning every default-off setting to false.
 Wildcard match against the setting's technical name or title, e.g. '*ServicePrincipal*'.
 
 .PARAMETER Sanitise
-Replace security group object IDs and display names with placeholders. Use this when the output is
-going somewhere public - group object IDs and naming conventions are tenant-identifying, and only a
-handful of settings carry them, so the rest of the output is unaffected.
+Keep the tenant's own state out of the output. Use this when the output is going somewhere public.
+Security group object IDs and names become placeholders, and nothing the baseline doesn't decide is
+read from the tenant: 'decide' entries show no current value and default to off, delegation flags
+default to false, and typed property values the baseline doesn't supply default to false or blank.
+What's left is Microsoft's metadata (names, titles, which options each setting supports) plus the
+baseline's own postures.
 
 .PARAMETER Baseline
 Path to a posture map (baseline.json). Emits recommended values from the map instead of the tenant's
@@ -134,6 +137,8 @@ function Get-PropertyValue {
     param($Setting, $Property)
     $overrides = Get-PropertyOverrides -Setting $Setting
     if ($overrides -and $null -ne $overrides.($Property.name)) { return [string]$overrides.($Property.name) }
+    # The tenant's value would publish its configuration (URLs, addresses, retention choices).
+    if ($Sanitise) { return $(if ($Property.type -eq 'Boolean') { 'false' } else { '' }) }
     return $Property.value
 }
 
@@ -161,12 +166,14 @@ foreach ($s in $settings) {
     if ($posture -eq 'excluded') { continue }
 
     # 'decide' entries are emitted commented out: visible as an outstanding decision, but inert on
-    # deploy. The current tenant value is shown so there's a starting point for the conversation.
+    # deploy. The current tenant value is shown so there's a starting point for the conversation,
+    # unless -Sanitise keeps the tenant's state out of the output.
     $c = if ($posture -eq 'decide') { '// ' } else { '' }
 
     [void]$sb.AppendLine("  // $($s.title)")
     if ($posture -eq 'decide') {
-        [void]$sb.AppendLine("  // DECIDE - no default recommended. Currently: $($s.enabled.ToString().ToLowerInvariant())")
+        $current = if ($Sanitise) { '' } else { " Currently: $($s.enabled.ToString().ToLowerInvariant())" }
+        [void]$sb.AppendLine("  // DECIDE - no default recommended.$current")
     }
     [void]$sb.AppendLine("  $c{")
     [void]$sb.AppendLine("  $c  name: '$($s.settingName)'")
@@ -174,7 +181,7 @@ foreach ($s in $settings) {
         'on'        { 'true' }
         'on-scoped' { 'true' }
         'off'       { 'false' }
-        default     { $s.enabled.ToString().ToLowerInvariant() }
+        default     { if ($Sanitise) { 'false' } else { $s.enabled.ToString().ToLowerInvariant() } }
     }
     [void]$sb.AppendLine("  $c  enabled: $enabledValue")
 
@@ -190,7 +197,7 @@ foreach ($s in $settings) {
             [void]$sb.AppendLine("  $c    }")
             [void]$sb.AppendLine("  $c  ]")
         }
-        elseif ($posture -notin 'on', 'off') {
+        elseif ($posture -notin 'on', 'off' -and -not $Sanitise) {
             $enabledGroups = Format-Groups -Groups $s.enabledSecurityGroups -Key 'enabledSecurityGroups' -Indent "  $c" -Redact:$Sanitise
             if ($enabledGroups) { [void]$sb.AppendLine($enabledGroups) }
 
@@ -203,8 +210,11 @@ foreach ($s in $settings) {
     # that scope, so a null check is the signal - not $false, which is a real, valid value. The three
     # scopes are independent; a setting can support any combination of them.
     foreach ($scope in 'delegateToWorkspace', 'delegateToCapacity', 'delegateToDomain') {
+        # Sanitised, the flag still shows which scopes a setting supports, but asserts false: delegating
+        # a setting lets workspace or capacity admins override it, so that should be a deliberate act.
         if ($null -ne $s.$scope) {
-            [void]$sb.AppendLine("  $c  ${scope}: $($s.$scope.ToString().ToLowerInvariant())")
+            $delegated = if ($Sanitise) { 'false' } else { $s.$scope.ToString().ToLowerInvariant() }
+            [void]$sb.AppendLine("  $c  ${scope}: $delegated")
         }
     }
 

@@ -4,8 +4,8 @@
 // This asserts a posture rather than capturing one. Read before deploying:
 //
 //   - Entries marked DECIDE are commented out. They have no security-driven answer, so the baseline
-//     takes no position and they do nothing on deploy. The current tenant value is shown as a
-//     starting point. Uncomment the ones you want to own.
+//     takes no position and they do nothing on deploy. Uncomment the ones you want to own and set
+//     the value yourself.
 //   - Settings with enabledSecurityGroups carry <placeholder> values on purpose. Fill them in or
 //     the deploy fails, which is preferable to silently enabling something tenant-wide.
 //   - The five Advanced networking settings are deliberately absent. Private Link is the most
@@ -36,7 +36,7 @@ param tenantSettings = [
     enabled: false
   }
   // Show a custom message before publishing reports
-  // DECIDE - no default recommended. Currently: false
+  // DECIDE - no default recommended.
   // {
   //   name: 'AdminCustomDisclaimer'
   //   enabled: false
@@ -57,7 +57,7 @@ param tenantSettings = [
   {
     name: 'AllowA365Observability'
     enabled: false
-    delegateToCapacity: true
+    delegateToCapacity: false
   }
   // Allow public-facing Fabric apps (preview)
   {
@@ -126,7 +126,7 @@ param tenantSettings = [
     enabled: false
   }
   // Allow monitoring data collection
-  // DECIDE - no default recommended. Currently: false
+  // DECIDE - no default recommended.
   // {
   //   name: 'AllowMonitoringDataCollection'
   //   enabled: false
@@ -146,13 +146,13 @@ param tenantSettings = [
   {
     name: 'AllowOneLakeUDK'
     enabled: false
-    delegateToWorkspace: true
+    delegateToWorkspace: false
   }
   // Insights for operations agents (preview)
   {
     name: 'AllowOperatorInsightsTenantSwitch'
     enabled: true
-    delegateToCapacity: true
+    delegateToCapacity: false
   }
   // Allow DirectQuery connections to Power BI semantic models
   {
@@ -207,13 +207,13 @@ param tenantSettings = [
   {
     name: 'AllowUpgradeToPlannerPersona'
     enabled: true
-    delegateToCapacity: true
+    delegateToCapacity: false
   }
   // Users can upgrade to a Stakeholder persona
   {
     name: 'AllowUpgradeToStakeholderPersona'
     enabled: true
-    delegateToCapacity: true
+    delegateToCapacity: false
   }
   // Allow data processing outside geographic region for Azure AI services
   {
@@ -230,7 +230,7 @@ param tenantSettings = [
   {
     name: 'ArtifactConsumerIQSharePreview'
     enabled: false
-    delegateToCapacity: true
+    delegateToCapacity: false
   }
   // Users can create dbt job items (preview)
   {
@@ -242,13 +242,13 @@ param tenantSettings = [
   {
     name: 'ArtifactDeploymentPlanPreview'
     enabled: false
-    delegateToCapacity: true
+    delegateToCapacity: false
   }
   // Enable Share Item (preview)
   {
     name: 'ArtifactIQSharePreview'
     enabled: false
-    delegateToCapacity: true
+    delegateToCapacity: false
   }
   // Use global search for Power BI
   {
@@ -446,7 +446,7 @@ param tenantSettings = [
   {
     name: 'DatabaseHubTenant'
     enabled: true
-    delegateToCapacity: true
+    delegateToCapacity: false
   }
   // Create Datamarts (preview)
   {
@@ -477,7 +477,7 @@ param tenantSettings = [
   {
     name: 'DigitalOperationsPreview'
     enabled: false
-    delegateToCapacity: true
+    delegateToCapacity: false
   }
   // Discover content
   {
@@ -576,7 +576,7 @@ param tenantSettings = [
         name: '<security-group-name>'
       }
     ]
-    delegateToCapacity: true
+    delegateToCapacity: false
   }
   // Allow specific users to turn on external data sharing
   {
@@ -587,14 +587,14 @@ param tenantSettings = [
   {
     name: 'EnableEsriLibraries'
     enabled: false
-    delegateToCapacity: true
+    delegateToCapacity: false
   }
   // Store new Plan items in OneLake
   {
     name: 'EnableOneLakeStorage'
     enabled: false
-    delegateToWorkspace: true
-    delegateToCapacity: true
+    delegateToWorkspace: false
+    delegateToCapacity: false
   }
   // Users can use Copilot, AI Agents and other AI experiences powered by OpenAI as a Microsoft Subprocessor
   {
@@ -606,7 +606,7 @@ param tenantSettings = [
   {
     name: 'EnableOverConsumptionWarning'
     enabled: true
-    delegateToCapacity: true
+    delegateToCapacity: false
   }
   // Allow tenant and domain admins to override workspace assignments (preview)
   {
@@ -767,7 +767,7 @@ param tenantSettings = [
         name: '<security-group-name>'
       }
     ]
-    delegateToCapacity: true
+    delegateToCapacity: false
   }
   // Users can create Fabric managed identities (preview)
   {
@@ -914,7 +914,7 @@ param tenantSettings = [
   {
     name: 'MonitoringTenant'
     enabled: false
-    delegateToCapacity: true
+    delegateToCapacity: false
   }
   // Semantic model owners can choose to automatically update semantic models from files imported from OneDrive or SharePoint
   {
@@ -960,7 +960,7 @@ param tenantSettings = [
   {
     name: 'OntologyPreview'
     enabled: false
-    delegateToCapacity: true
+    delegateToCapacity: false
   }
   // Enable Oracle SSO
   {
@@ -971,14 +971,14 @@ param tenantSettings = [
   {
     name: 'PlatformMonitoringTenantSetting'
     enabled: true
-    delegateToCapacity: true
+    delegateToCapacity: false
   }
   // Policies (preview)
-  // DECIDE - no default recommended. Currently: false
+  // DECIDE - no default recommended.
   // {
   //   name: 'PolicySetTenantSwitch'
   //   enabled: false
-  //   delegateToCapacity: true
+  //   delegateToCapacity: false
   // }
   // Create and use Scorecards
   {
@@ -994,8 +994,8 @@ param tenantSettings = [
   {
     name: 'PreppedForCopilotContentDiscovery'
     enabled: true
-    delegateToWorkspace: true
-    delegateToDomain: true
+    delegateToWorkspace: false
+    delegateToDomain: false
   }
   // Print dashboards and reports
   {
@@ -1180,7 +1180,7 @@ param tenantSettings = [
   {
     name: 'UseAdbcByDefault'
     enabled: false
-    delegateToWorkspace: true
+    delegateToWorkspace: false
   }
   // Use semantic models across workspaces
   {
