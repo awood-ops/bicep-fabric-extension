@@ -20,7 +20,15 @@ deliberately public-facing, or a sandbox with no real data, will justifiably div
 | `Off unless needed` | Legitimate uses exist. Enable deliberately, scope to a security group, review periodically. |
 | `On` | Enable. Improves posture, or is needed for normal operation with no meaningful downside. |
 | `On (scoped)` | Enable, but restrict to a named security group rather than the whole tenant. |
-| `Org choice` | No security-driven answer. Decide on function, cost, or preference. |
+| `Org choice` | Needs information only you have (your own wording, or a setting Microsoft hasn't documented yet). The baseline leaves these commented out. |
+
+For settings with no security or lifecycle reason to change them, the baseline asserts Microsoft's
+default rather than leaving them open. That follows two pieces of Microsoft guidance pulling in the
+same direction: the Well-Architected Framework says to "disable features that are not required", and
+the Fabric adoption roadmap's implementation planning warns that "prohibiting features can lead to user
+frustration which can tempt users to create workarounds". So a feature is turned off where it's
+legacy, preview, sends data to a third party or widens an identity boundary, and otherwise kept at its
+default. Asserting the default still matters, because drift from it then shows up as a diff.
 
 Where a setting supports security-group scoping, `On (scoped)` is almost always better than a blanket
 `On`. It's the difference between a capability being available and being available *to everyone*.
@@ -68,23 +76,23 @@ Where data leaves. Worth the most scrutiny of any group.
 | `AllowGuestLookup` | Guests appear in people-pickers | **Off** | Reduces accidental external sharing. Users can still share by full email if intended. |
 | `EmailSubscriptionsToB2BUsers` | Guests can use email subscriptions | **Off** | Recurring automated delivery to external identities. |
 | `EmailSubscriptionsToExternalUsers` | Subscriptions to non-directory external addresses | **Off** | Delivery to addresses with no identity governance at all. |
-| `EmailSubscriptionTenant` | Users can set up email subscriptions | **Org choice** | Internal-only subscriptions are low risk and useful. |
+| `EmailSubscriptionTenant` | Users can set up email subscriptions | **On** | Default. Attachments and images render in the subscriber's own security context (RLS applies), and delivery outside the directory is governed separately by the two external subscription settings above, both off. |
 | `ExportToExcelSetting` | Export visual/report data to Excel | **On (scoped)** | Blanket export blocks tend to get worked around. Prefer sensitivity labels + DLP over a flat ban. |
 | `ExportToCsv` | Export to .csv | **On (scoped)** | Note: labels are **not** enforced on .csv/.txt export paths, making this a genuine label-bypass route. |
 | `ExportReport` | Download .pbix and paginated reports | **Off unless needed** | Downloads the model *and its data*, not just a rendering. Higher impact than a visual export. |
-| `ExportToPowerPoint` / `ExportToWord` / `ExportToImage` / `ExportToMHTML` / `ExportToXML` | Paginated/report export to various formats | **Org choice** | Label encryption applies on supported export paths. Delegatable to workspace/domain. |
-| `Printing` | Print dashboards and reports | **Org choice** | Low marginal risk; screenshotting is always available. |
-| `ExportVisualImageTenant` | Copy/paste visuals as static images | **Org choice** | Static images only, no underlying data. |
+| `ExportToPowerPoint` / `ExportToWord` / `ExportToImage` / `ExportToMHTML` / `ExportToXML` | Paginated/report export to various formats | **On for PowerPoint/PDF; On (scoped) for the rest** | Microsoft's information protection planning: labels and encryption travel with PowerPoint and PDF exports, while unsupported formats (.xml, .mhtml, .png and Word) "might be disabled". The same article says to restrict only for a regulatory reason and use the activity log otherwise, so the label-less formats are scoped to a group rather than switched off, matching `ExportToCsv`. |
+| `Printing` | Print dashboards and reports | **On** | Default. Printing is bounded by what the user can already see, and Microsoft's planning guidance warns that blocking features without a reason pushes users towards workarounds. |
+| `ExportVisualImageTenant` | Copy/paste visuals as static images | **On** | Default. Static images only, no underlying data. |
 | `AllowNotebookDataExport` | Download data from notebook outputs | **Off unless needed** | Notebook outputs frequently contain raw, unlabelled query results. |
 | `LiveConnection` | Analyze in Excel / XMLA live connection | **On (scoped)** | Legitimate and widely used, but it's a full model connection. Scope it. |
-| `AllowPowerBIASDQOnTenant` | DirectQuery connections to semantic models | **Org choice** | Enables model reuse; a modelling decision more than a security one. |
+| `AllowPowerBIASDQOnTenant` | DirectQuery connections to semantic models | **On** | Default. Microsoft's tenant administration guidance "strongly encourage[s] the use of shared semantic models to encourage data reuse, minimize data silos, and reduce data duplication"; DirectQuery to a semantic model is how composite models reuse them, and the source model's permissions still apply. |
 | `CertifyDatasets` | Who can certify content | **On (scoped)** | Certification is a trust signal, so restrict it to data stewards or it becomes noise. |
 | `AllowEndorsementMasterDataSwitch` | Who can endorse as master data | **On (scoped)** | Same reasoning as certification. |
-| `PromoteContent` | Featured content on Power BI Home | **Org choice** | Discovery convenience. |
-| `ShareToTeamsTenant` | Teams integration | **Org choice** | Coordinate with the Teams admin. |
-| `AutoInstallPowerBIAppInTeamsTenant` | Auto-install Power BI Teams app | **Org choice** | Adoption nudge, no data-boundary effect. |
-| `StorytellingTenant` | Power BI add-in for PowerPoint | **Org choice** | Live-connected, permission-respecting. |
-| `LoopIntegration` | Share Power BI visuals as Loop components (preview) | **Org choice** | Same model as the PowerPoint add-in (`StorytellingTenant`): the visual stays live and permission-respecting, RLS/OLS still apply, opening it needs a Power BI licence and access. The component file lives in the sharer's OneDrive (Loop pages in SharePoint Embedded), so it stays in-tenant; external reach rides on your OneDrive/SharePoint external-sharing settings and can be locked down separately via the Loop app's sharing override. Can't be security-group scoped, and it's preview, so a tenant that hasn't settled its Loop external-sharing posture may prefer it off for now. |
+| `PromoteContent` | Featured content on Power BI Home | **On** | Default. Featuring content only surfaces items to people who can already open them. |
+| `ShareToTeamsTenant` | Teams integration | **On** | Default. Sharing in Teams still requires Power BI permission on the item. Coordinate with the Teams admin, as the planning guidance suggests. |
+| `AutoInstallPowerBIAppInTeamsTenant` | Auto-install Power BI Teams app | **On** | Default. Installs the app only; it grants no access to content. |
+| `StorytellingTenant` | Power BI add-in for PowerPoint | **On (scoped)** | Microsoft's content creator security planning: "When appropriate, enable this setting for specific groups, such as report creators." A saved deck keeps a snapshot image that can show data the recipient isn't allowed to see, and label protection doesn't apply to the live-embed path. |
+| `LoopIntegration` | Share Power BI visuals as Loop components (preview) | **On** | Default. Same live, permission-respecting model as the PowerPoint add-in: RLS/OLS still apply and the component stays in the sharer's OneDrive or SharePoint Embedded, so external reach follows your OneDrive/SharePoint sharing settings. It can't be group-scoped, so lock down Loop external sharing first if that isn't settled. Preview. |
 
 ---
 
@@ -195,7 +203,7 @@ Who can automate against the tenant, and how much they see.
 | `AllowServicePrincipalsCreateAndUseProfiles` | SP profiles for multi-tenant apps | **Off unless needed** | Only relevant to embedded multi-tenancy scenarios. |
 | `BlockResourceKeyAuthentication` | Block resource-key auth for streaming datasets | **On** | Kills a shared-secret auth path. Straightforward hardening, and it pushes you towards Entra identities. |
 | `Embedding` | Embed content in apps ("for your customers") | **Off unless needed** | Embedded analytics is a deliberate architecture, not a default. |
-| `ConfigureFabricIdentityTenantLimit` | Cap on Fabric identities in the tenant | **Org choice** | Defaults to 10,000. A guardrail against runaway workspace-identity creation. |
+| `ConfigureFabricIdentityTenantLimit` | Cap on Fabric identities in the tenant | **Off** | Off keeps Microsoft's default cap of 10,000 Fabric identities. With `FabricManagedIdentityTenantSetting` off, nothing needs a higher or lower cap. |
 | `FabricManagedIdentityTenantSetting` | Users can create Fabric managed identities (preview) | **Off unless needed** | Every one is a new identity that can be granted access elsewhere. Scope to the people who own identity design, and keep `ConfigureFabricIdentityTenantLimit` as the backstop. |
 
 ---
@@ -211,8 +219,8 @@ The classification layer. If these are off, label-driven controls elsewhere have
 | `EimInformationProtectionDownstreamInheritanceSetting` | Apply labels to downstream content | **On** | Prevents label laundering, where an unlabelled report is derived from labelled data. |
 | `EimInformationProtectionWorkspaceAdminsOverrideAutomaticLabelsSetting` | Workspace admins can override auto-labels | **Off** | Override defeats automatic classification. Enable only with a genuine false-positive problem. |
 | `BlockProtectedLabelSharingToEntireOrg` | Block org-wide links on protected content | **On** | Closes the gap between "this is confidential" and "here's a link for everyone". |
-| `EimInformationProtectionDefaultLabelDomainSetting` | Domain admins set default domain labels | **Org choice** | Useful with mature domain governance; premature otherwise. |
-| `DataSecurityForAIInteractions` | Purview secures AI prompts/responses | **On if using Copilot** | Brings AI interactions into DLP, audit, and eDiscovery. Note: paid Purview capability, not included in Copilot pricing. |
+| `EimInformationProtectionDefaultLabelDomainSetting` | Domain admins set default domain labels | **Off** | Off by default and in preview. Turn on once domains and their owners are established; until then a domain default label just labels by accident. |
+| `DataSecurityForAIInteractions` | Purview secures AI prompts/responses | **On** | On by default and a prerequisite for Purview DSPM for AI, Audit, DLP and eDiscovery over Copilot and data agent prompts (MCSB LT-1 points at DSPM for AI). Enabling the switch costs nothing; the Purview processing is pay-as-you-go only once you turn on the Purview policies. |
 
 > **Important caveat.** Label-based access control is only enforced in the tenant where labels were
 > applied, in .pbix files, and in Excel/PowerPoint/PDF via supported export paths. It is **not**
@@ -241,20 +249,20 @@ is simple: **on only for connectors actually in use**.
 | Setting | What it does | Preferred | Why |
 | --- | --- | --- | --- |
 | `SnowflakeSSO`, `OracleSSO`, `RedshiftSSO`, `DremioSSO`, `GoogleBigQuerySSO`, `DenodoForPowerBISSO`, `StarburstAadSSO` | Per-connector SSO | **Off unless that connector is used** | Each sends user token info externally. SSO itself is good practice (MCSB IM-5), and the risk is leaving unused ones on. |
-| `AADSSOForGateway` | Entra SSO for on-premises gateway | **On if gateway used** | Delegated identity beats stored credentials. |
-| `AADSSOForVnetGateway` | Entra SSO for VNet gateway | **On if VNet gateway used** | As above. |
+| `AADSSOForGateway` | Entra SSO for on-premises gateway | **Off unless needed** | Off by default because "a malicious gateway owner" could intercept Entra SSO tokens passing through an on-premises gateway. Microsoft says to restrict who can install gateways before enabling it. Turn on once gateway installers are restricted and a source needs SSO. |
+| `AADSSOForVnetGateway` | Entra SSO for VNet gateway | **Off unless needed** | Same reasoning: the gateway is Microsoft-managed but sits in your VNet, so whoever controls the VNet could intercept tokens. Enable once VNet ownership, NSGs and routing are under least privilege. |
 | `ASShareableCloudConnectionBindingSecurityModeTenant` | Granular access control for all data connections | **On** | Disconnects shared items when edited by users lacking connection rights. Closes a real privilege-inheritance gap. |
 | `AllowNonEntraADAuthInEventStream` | Permit non-Entra (key-based) auth in Eventstream | **Off** | Turning this **off** is what forces Entra-only auth on custom endpoints. The portal wording describes the benefit of disabling it, which reads backwards. Check the actual state, not the sentence. |
 | `OnPremAnalyzeInExcel` | XMLA endpoints + Analyze in Excel on-prem models | **Off unless needed** | WAF: "keep XMLA endpoints limited." Full model access. |
 | `DatasetExecuteQueries` | Execute Queries REST API (DAX over REST) | **Off unless needed** | Programmatic bulk data extraction path. |
 | `PowerBIMCP` | Power BI MCP server endpoint (preview) | **Off unless needed** | New surface exposing artifacts to MCP clients. Preview, so evaluate deliberately. |
 | `ODSPRefreshEnforcementTenantAllowAutomaticUpdate` | Auto-update models from OneDrive/SharePoint files | **Off** | File changes can introduce **new data connections** without review. Quiet supply-chain-ish path into a model. |
-| `OneDriveSharePointViewerIntegrationTenantSettingV2` / `OneDriveSharePointAllowSharingTenantSetting` | View/share .pbix in OneDrive & SharePoint | **Org choice** | Permissions governed by OneDrive/SharePoint. |
-| `VisualizeListInPowerBI` | SharePoint / Microsoft Lists integration | **Org choice** | Functional. |
-| `UseAdbcByDefault` | Apache Arrow (ADBC) connectivity | **Org choice** | Performance/protocol choice. |
-| `ArtifactSearchTenant` | Global search bar | **Org choice** | Usability. |
-| `ASWritethruContinuousExportTenantSwitch` | Semantic models export to OneLake | **Org choice** | Keeps data inside the tenant boundary. |
-| `EnableEsriLibraries`, `EsriVisual`, `AzureMaps`, `BingMap` | Mapping visuals/libraries | **Org choice** | Enable what's used. |
+| `OneDriveSharePointViewerIntegrationTenantSettingV2` / `OneDriveSharePointAllowSharingTenantSetting` | View/share .pbix in OneDrive & SharePoint | **On** | Default, now out of preview. Access is governed by OneDrive and SharePoint permissions, so the control point is your SharePoint sharing policy, not this switch. |
+| `VisualizeListInPowerBI` | SharePoint / Microsoft Lists integration | **On** | Default. Builds a report from a list the user can already read. |
+| `UseAdbcByDefault` | Apache Arrow (ADBC) connectivity | **Off** | Off by default. A connectivity protocol change with no security benefit; adopt it once you've tested your sources. |
+| `ArtifactSearchTenant` | Global search bar | **On** | Default. Search results are permission-trimmed. |
+| `ASWritethruContinuousExportTenantSwitch` | Semantic models export to OneLake | **On** | Default. Writes model data into OneLake in the same tenant, which keeps a governed copy rather than an export. |
+| `EnableEsriLibraries`, `EsriVisual`, `AzureMaps`, `BingMap` | Mapping visuals/libraries | **On for `AzureMaps`; Off for Esri and Bing** | WAF: "Disable features that are not required." ArcGIS sends location data to Esri, a third party, so it's off unless the licence is in use. Microsoft plans to retire the older Bing map visuals in favour of Azure Maps, so `BingMap` stays off and `AzureMaps` is the supported route; its residency toggles are handled separately below. |
 | `AzureMapsCrossRegionDataProcessing`, `AzureMapsThirdPartyDataProcessing` | Map data leaves region / goes to subprocessors | **Off if data residency matters** | These are residency decisions, not feature toggles. |
 
 ---
@@ -269,7 +277,7 @@ The controlling question is **data residency**, not whether AI is "safe".
 | `AllowSendAOAIDataToOtherRegions` | Process AI data outside your geo/compliance boundary | **Off where residency is a requirement** | Only relevant if your capacity sits outside the EU Data Boundary or US. A compliance decision. |
 | `AllowStoreAOAIDataInOtherRegions` | *Store* AI data outside your boundary | **Off where residency is a requirement** | Storage is a higher bar than transient processing, so hold this one harder. |
 | `AllowUserDataProcessedByAiServicesOutOfGeo` | Same, for Azure AI services | **Off where residency is a requirement** | Consistency with the above. |
-| `CopilotCapacitySetupPermissionSwitch` | Designate Copilot capacities | **Org choice** | Billing consolidation. Note capacity admins then see item names tied to user Copilot activity. |
+| `CopilotCapacitySetupPermissionSwitch` | Designate Copilot capacities | **On** | Default. Lets billing for Copilot be consolidated on one capacity. Capacity admins then see item names tied to user Copilot activity, so keep that role tightly held. |
 | `ImmersiveTenantAdminSwitch` | Standalone cross-item Copilot (preview) | **Off unless piloting** | Preview; broadens Copilot's reach across items. |
 | `PreppedForCopilotContentDiscovery` | Only approved items in standalone Copilot | **On** | Constrains Copilot to curated, quality-checked items. Cheap guardrail. |
 | `MicrosoftFoundryTelemetry` | Agent metadata to Microsoft Foundry | **Off unless needed** | Sends metadata to an App Insights resource possibly outside your region/boundary. |
@@ -277,7 +285,7 @@ The controlling question is **data residency**, not whether AI is "safe".
 | `EnableOpenAISubprocessor` | Copilot, AI agents and other AI experiences powered by OpenAI as a Microsoft subprocessor | **Off unless needed** | Off by default. Moves model processing from Azure OpenAI to OpenAI-operated models, which Microsoft lists as outside FedRAMP High, PCI DSS, HITRUST and SOC 1 coverage. If a feature needs it, scope to the same pilot group as `EnableAOAI`. |
 | `AllowSendOpenAISubprocessorDataToOtherRegions` | Process OpenAI-subprocessor data outside your geo/compliance boundary | **Off** | Same residency question as `AllowSendAOAIDataToOtherRegions`, for the subprocessor path. |
 | `CatalystTenantAdminSwitch` | Users can access Microsoft Copilot in Power BI and Fabric | **Off unless needed** | Off by default and another Copilot entry point. Enable alongside `EnableAOAI` for the same scoped group rather than tenant-wide. |
-| `LyraDesktopTenantSwitch` | Power BI Desktop for Apps (preview) | **Org choice** | On by default. Feature enablement; the AI data path is still governed by `EnableAOAI`. |
+| `LyraDesktopTenantSwitch` | Power BI Desktop for Apps (preview) | **On** | On by default. Feature enablement; the AI data path is still governed by `EnableAOAI`. |
 
 ---
 
@@ -286,8 +294,8 @@ The controlling question is **data residency**, not whether AI is "safe".
 | Setting | What it does | Preferred | Why |
 | --- | --- | --- | --- |
 | `CreateAppWorkspaces` | Who can create workspaces | **On (scoped)** | WAF: "Restrict workspace creation to admins to prevent sprawl and misconfigurations." Ungoverned sprawl is the root of most Fabric governance debt. |
-| `ConfigureFolderRetentionPeriod` | Deleted-workspace retention window | **On** | Minimum 7 days regardless; up to 90 configurable. Recovery capability at no security cost. |
-| `ConfigureArtifactRetentionPeriod` | Fabric item recovery | **On** | **Off means item deletion is permanent and immediate.** Cheap insurance against accidental and malicious deletion alike. |
+| `ConfigureFolderRetentionPeriod` | Deleted-workspace retention window | **On (30 days)** | Minimum 7 days regardless; up to 90 configurable. Recovery capability at no security cost. The baseline sets 30 days. |
+| `ConfigureArtifactRetentionPeriod` | Fabric item recovery | **On (30 days)** | **Off means item deletion is permanent and immediate.** Microsoft now turns it on with 3 days by default (range 3 to 90); the baseline sets 30 to match workspace retention, giving time to notice a malicious deletion. |
 | `RestrictMyFolderCapacity` | Block reassigning My Workspace off Premium | **On** | Keeps personal workspaces on governed capacity. |
 | `UseDatasetsAcrossWorkspaces` | Reuse semantic models across workspaces | **On** | Still requires Build permission. Supports a single-source-of-truth model. |
 | `AutomaticallyUsePBIR` | Auto-convert reports to PBIR format | **Org choice** | Source-control-friendly format; helps Git workflows. Preview. Not returned by the tenant used for the December 2026 capture, possibly because PBIR became the default; kept until confirmed. |
@@ -299,7 +307,7 @@ The controlling question is **data residency**, not whether AI is "safe".
 | Setting | What it does | Preferred | Why |
 | --- | --- | --- | --- |
 | `GitIntegrationTenantSwitch` | Sync workspace items with Git | **On (scoped)** | WAF actively recommends Git-connected workspaces for change tracking and review. A security *positive*. |
-| `GitHubTenantSettings` | Allow GitHub as the provider | **Org choice** | Depends on where your repos live. |
+| `GitHubTenantSettings` | Allow GitHub as the provider | **Off unless needed** | Off by default. The cross-geo export control isn't enforced for GitHub, and the connector authenticates with a personal access token rather than an Entra identity. Azure DevOps keeps both controls, so prefer it unless your repos live in GitHub. |
 | `GitIntegrationSensitivityLabelsTenantSwitch` | Export labelled items to Git | **Off** | Labels don't travel into Git, so this exports classified content into a store with different controls. |
 | `GitIntegrationCrossGeoTenantSwitch` | Export to repos in other geographies | **Off where residency matters** | Straightforward data-residency question. |
 
@@ -317,7 +325,7 @@ the workload publisher.
 | `FabricAddWorkloadToWorkspace` | Workspace admins add/remove workloads | **Off unless needed** | Pushes a trust decision down to every workspace admin. |
 | `FabricAddPartnerWorkload` | Capacity admins add/remove workloads | **Off unless needed** | Same, at capacity scope. |
 | `FabricThirdPartyWorkloads` | Workspace admins develop partner workloads | **Off** | Development capability; enable in dev tenants only. |
-| `InstallServiceApps` | Install template apps from AppSource | **Org choice** | AppSource-listed apps have passed validation. |
+| `InstallServiceApps` | Install template apps from AppSource | **On** | Default. AppSource template apps have passed Microsoft validation; the unvalidated route stays off. |
 | `InstallNonvalidatedTemplateApps` | Install apps *not* in AppSource | **Off** | Unvalidated packages that create workspaces on install. |
 | `DevelopServiceApps` / `TemplatePublish` | Publish template apps externally | **Off unless needed** | Outbound distribution of org content. |
 
@@ -331,7 +339,7 @@ the workload publisher.
 | `CustomVisualsTenant` | Allow SDK visuals from AppSource/file | **On (scoped)** | Pair with the certified-only setting above. |
 | `AllowCVToExportDataToFileTenant` | Custom visuals can download data | **Off** | Explicitly **bypasses your export restrictions**, and the docs say so outright. A hole straight through the export controls. |
 | `AllowCVAuthenticationTenant` | AppSource visuals SSO | **Off** | Hands Entra tokens (with names and emails) to third-party visual code, possibly across regions. |
-| `AllowCVLocalStorageV2Tenant` | Visuals use browser local storage | **Org choice** | Minor; data persists client-side. |
+| `AllowCVLocalStorageV2Tenant` | Visuals use browser local storage | **On** | Default. Per-visual, per-user storage capped at 100 KB and cleared after 29 days, used for performance. Not an export path. |
 | `WebContentTilesTenant` | Web content tiles on dashboards | **Off** | Microsoft's own description warns it "may expose your org to security risks via malicious web content". |
 | `RScriptVisual` | R and Python visuals | **Off unless needed** | Arbitrary script execution in a visual context. |
 
@@ -343,12 +351,12 @@ the workload publisher.
 | --- | --- | --- | --- |
 | `PlatformMonitoringTenantSetting` | Workspace admins enable monitoring | **On** | Supports MCSB LT-3. Creates a read-only Eventhouse per workspace. |
 | `AllowMonitoringDataCollection` | Allow monitoring data collection | **Org choice** | New and not yet documented on Learn. Revisit once Microsoft says what is collected and where it's stored. |
-| `MonitoringTenant` | Users can create Monitoring items (preview) | **Org choice** | Preview item type. Same treatment as the other preview workloads. |
+| `MonitoringTenant` | Users can create Monitoring items (preview) | **Off** | Preview item type, so off until evaluated, consistent with the other preview workloads and the planning guidance's staged rollout for new features. |
 | `LogAnalyticsAttachForWorkspaceAdmins` | Log Analytics connections | **On (scoped)** | Route to a SIEM. MCSB LT-5 wants centralised log management. |
 | `UsageMetrics` | Usage metrics for content creators | **On** | Adoption and stale-content insight. |
-| `UsageMetricsTrackUserLevelInfo` | Per-user data in usage metrics | **Org choice** | Exposes names and emails to *content creators*, not just admins. Privacy/works-council question. |
-| `AllowCapacityMetricsReportUserMask` | Show user data in Capacity Metrics | **Org choice** | Same trade-off in the capacity app. |
-| `ASCollectQueryTextTelemetryTenantSwitch` | Microsoft stores query text for support | **Org choice** | Off is more private; Microsoft notes it "might negatively impact" their ability to support you. |
+| `UsageMetricsTrackUserLevelInfo` | Per-user data in usage metrics | **Off** | Exposes viewers' names and emails to every content creator, not just admins. Data minimisation favours off; Microsoft documents excluding users so they appear as *Unnamed*. Admins keep per-user detail in the activity log. |
+| `AllowCapacityMetricsReportUserMask` | Show user data in Capacity Metrics | **On** | Default. Only capacity admins see it, and they need user detail to trace throttling back to a person. |
+| `ASCollectQueryTextTelemetryTenantSwitch` | Microsoft stores query text for support | **On** | Default. Query text is stored securely for support use, and Microsoft warns that turning it off "might negatively impact" support. |
 
 ---
 
@@ -360,41 +368,42 @@ Largely functional. Defaults are reasonable; decide on use case.
 | --- | --- | --- | --- |
 | `DiscoverDatasetsConsumption` / `DiscoverDatasetsSettingsCertified` / `DiscoverDatasetsSettingsPromoted` | Discoverability of endorsed content | **On** | Metadata-only discovery with request-access. Drives reuse over duplication. |
 | `OneLakeCatalogSubItemDiscovery` | Index sub-items (tables, columns, files) in OneLake catalog and global search | **On** | Access-trimmed: per Microsoft's setting text, "users can find objects only if they have access to items that contain them", so no new disclosure boundary, just deeper results within what a user can already open. Improves discovery and cuts shadow copies. Only caveat: table and column *names* become searchable text, so avoid encoding sensitive detail in object names. |
-| `AppPush` | Push apps to end users without AppSource | **Org choice** | Convenience; still permission-bound. |
+| `AppPush` | Push apps to end users without AppSource | **On** | Default. Pushes an app to people who already have access; it grants nothing new. |
 | `PublishContentPack` | Publish apps org-wide | **On (scoped)** | Restrict who can publish to the entire organisation. |
-| `M365DataSharing` | Share Fabric data with M365 services | **Org choice** | Improves M365 search/recommendations; users only see what they can access. Auto-enabled only when both tenants share a region. |
+| `M365DataSharing` | Share Fabric data with M365 services | **On** | Default when Fabric and Microsoft 365 share a geography. Results are permission-trimmed and RLS/OLS still apply on open. Keep the cross-geo sub-toggle off, as the baseline does. |
 | `WorkspaceCmk` | Customer-managed keys | **Off unless required** | MCSB DP-5: use CMK "if required for regulatory compliance". Real operational burden: lose the key, lose the data. Not free security. |
 | `CMKForWorkspace_CrossTenantValidationBypass` | Allow cross-tenant customer-managed keys | **Off** | Lets a workspace use a key held in another tenant's Key Vault, so a party outside your tenant controls access to your data. Only for a deliberate multi-tenant key design. |
-| `BlockAutoDiscoverAndPackageRefresh` | Block republish / disable package refresh | **Org choice** | Locks model updates to the owner. |
-| `WebModelingTenantSwitch` | Edit semantic models in the service | **Org choice** | Governance preference, weighing browser editing against source-controlled Desktop. |
+| `BlockAutoDiscoverAndPackageRefresh` | Block republish / disable package refresh | **Off** | Off by default. Microsoft's guidance prefers shared models that can be republished and refreshed; locking them to the owner adds friction without a security gain. |
+| `WebModelingTenantSwitch` | Edit semantic models in the service | **On** | Default. Editing is limited to users with write permission on the model, and it's audited. Teams that want source-controlled models can use Git integration alongside it. |
 | `EnableReassignDataDomainSwitch` | Admins override workspace domain assignment | **On** | Administrative flexibility, admin-only. |
-| `AllowFreeTrial` | Users can start Fabric trials | **Org choice** | Cost governance more than security, since trials create real capacity. |
-| `EmailSecurityGroupsOnOutage` / `InProductOutageNotification` | Outage notifications | **On** | Free operational awareness. Point at a monitored mail-enabled group. |
+| `AllowFreeTrial` | Users can start Fabric trials | **On** | Microsoft's licensing planning: "Generally, don't disable trials. Restricting trials might encourage users to seek workarounds." Disable only with significant cost concerns or a licence approval process. |
+| `EmailSecurityGroupsOnOutage` / `InProductOutageNotification` | Outage notifications | **On** | Free operational awareness. The baseline carries a placeholder mail-enabled security group that fails the deploy until you set a monitored one. |
 | `FabricGAWorkloads` | Users can create Fabric items | **On (scoped)** | The master switch for Fabric item creation. |
 | Preview item types (`OntologyPreview`, `DigitalOperationsPreview`, `ArtifactDBTItemTenantSwitch`, `AppBackendTenant`, `ArtifactMirroredCatalogPreview`, `EventDefinitionTenantSwitch`, `MLModelEndpointsTenantSwitch`, `RTHAnomalyDetectionTenantSwitch`, `ArtifactDatabricksStoragePreview`) | Enable preview workloads | **Off by default** | Enable individually as evaluated. `AppBackendTenant`, `ArtifactMirroredCatalogPreview` and `ArtifactDatabricksStoragePreview` weren't returned by the tenant used for the December 2026 capture; kept here until a retirement is confirmed. Preview terms apply, and preview features change without the usual guarantees. |
 | `EnableAnonymousDataAccessForFabricApps` | Anonymous data access for Fabric Apps | **Off** | Unauthenticated internet users querying your data. Treat with the same seriousness as Publish to web. |
 | `AllowAnonymousAccessForStaticHostedFabricApps` | Allow public-facing Fabric apps (preview) | **Off** | **On by default.** Lets an app's hosted frontend be served to anyone with the URL, without signing in. Same class of decision as Publish to web: enable for a named group if you genuinely publish public apps. |
 | `EnforceStrictCspForStaticHostedFabricApps` | Strict content security policy for static-hosted Fabric apps (preview) | **On** | Blocks app frontends from loading or calling anything outside Fabric, Power BI and the app's own backend. Can break deployed apps that use external scripts, fonts or WebAssembly, so test with a small group first. |
-| `ForceEmbeddedOnlyForStaticHostedFabricApps` | Force embedded-only hosting for static-hosted Fabric apps (preview) | **Org choice** | Restricts apps to running embedded in Fabric. Tighter, but depends on how your apps are meant to be used. |
-| `FabricFeedbackTenantSwitch` / `FabricPromotionTenantSwitch` / `ExpFlightingTenant` | Surveys, conference promos, UX experiments | **Org choice** | Cosmetic. |
-| `AzureMapsInFabric` / `AzureMapsWeatherServices` | Azure Maps services and weather data | **Org choice** | Feature enablement. Weather data is sourced from AccuWeather. |
+| `ForceEmbeddedOnlyForStaticHostedFabricApps` | Force embedded-only hosting for static-hosted Fabric apps (preview) | **Off** | Off by default. Public access and external calls are already blocked by `AllowAnonymousAccessForStaticHostedFabricApps` off and strict CSP on; embedded-only would also stop people opening apps directly. |
+| `FabricFeedbackTenantSwitch` / `FabricPromotionTenantSwitch` / `ExpFlightingTenant` | Surveys, conference promos, UX experiments | **On** | Defaults. Cosmetic, with no data-boundary effect. |
+| `AzureMapsInFabric` / `AzureMapsWeatherServices` | Azure Maps services and weather data | **On** | Defaults. Location data stays within Azure Maps' processing; the out-of-region and subprocessor toggles that would widen that are off. |
 | `AzureMapsInFabricCrossRegionDataProcessing` | Azure Maps data processed outside your boundary | **Off if data residency matters** | Residency decision, same as the Integration-group Azure Maps toggles. |
-| `DatamartTenant` | Create Datamarts (preview) | **Org choice** | Preview feature; largely superseded by Fabric warehouses. |
-| `AdminDataExploreViewPermission` | View-permission users can launch Explore | **Org choice** | Ad-hoc exploration bounded by existing model permissions. |
-| `CDSAManagement` | Create and use Gen1 dataflows | **Org choice** | Legacy; prefer Dataflow Gen2 for new work. |
-| `TenantSettingPublishGetHelpInfo` | Internal help and support links | **On** | Points users at your own support process. Free usability win. |
-| `AdminCustomDisclaimer` | Custom message before publishing | **Org choice** | A useful nudge for handling-policy reminders at publish time. |
-| `AutomatedInsightsTenant` / `AutomatedInsightsEntryPoints` | Automated insights notifications and entry points | **Org choice** | Preview convenience features. |
+| `DatamartTenant` | Create Datamarts (preview) | **Off** | Datamarts have been unsupported since 1 November 2025 and are no longer accessible from workspaces. Migrate any remaining ones to a Fabric warehouse. |
+| `AdminDataExploreViewPermission` | View-permission users can launch Explore | **On** | Default. Explore runs within the user's existing model permissions, including RLS. |
+| `CDSAManagement` | Create and use Gen1 dataflows | **Off** | Microsoft: Dataflow Gen1 is "in a legacy state" and Gen2 is the recommended path for customers with Fabric capacity. Turning this off stops existing Gen1 dataflows being used, so inventory and migrate them first. |
+| `TenantSettingPublishGetHelpInfo` | Internal help and support links | **On** | Points users at your own support process, which Microsoft's adoption guidance treats as core to user support. The baseline carries placeholder URLs that fail the deploy until replaced. |
+| `AdminCustomDisclaimer` | Custom message before publishing | **Org choice** | Worth turning on, but the value is your own wording (a data-handling reminder at publish time), so there's no sensible default to assert. |
+| `AutomatedInsightsTenant` / `AutomatedInsightsEntryPoints` | Automated insights notifications and entry points | **On** | Defaults. Insights are computed over data the user can already see. |
 | `RealTimeDashboardEmbeddedApp` | Embedded app visuals in Real-Time Dashboards | **Off unless needed** | Embeds app content into dashboards, the same class of consideration as web content tiles. |
-| `AllowOperatorInsightsTenantSwitch` | Insights for operations agents (preview) | **Org choice** | Explainability over agent activity. |
-| `ShowActivatorEntryPointsTenantSwitch` | Show "Set alert" button to all Power BI users | **Org choice** | Cosmetic, since only users who can create Fabric items can actually set alerts. |
-| `QnaFeedbackLoop` | Owners review questions asked of their data | **Org choice** | Model-improvement feedback. |
-| `QnaLsdlSharing` | Share Q&A synonyms org-wide | **Org choice** | Improves natural-language quality. |
+| `AllowOperatorInsightsTenantSwitch` | Insights for operations agents (preview) | **On** | Default. A read-only view over operations agent activity. |
+| `ShowActivatorEntryPointsTenantSwitch` | Show "Set alert" button to all Power BI users | **On** | Default. Cosmetic, since only users who can create Fabric items can actually set alerts. |
+| `QnaFeedbackLoop` | Owners review questions asked of their data | **On** | Default. Owners see questions asked of their own data. |
+| `QnaLsdlSharing` | Share Q&A synonyms org-wide | **On** | Default. Shares synonyms, not data. |
 | `QueryScaleOutTenant` | Scale out queries for large semantic models | **On** | Performance; no security impact. |
-| `PowerBIGoalsTenant` | Create and use Scorecards | **Org choice** | Feature enablement. |
+| `PowerBIGoalsTenant` | Create and use Scorecards | **On** | Default. Feature enablement within existing permissions. |
 | `PolicySetTenantSwitch` | Policies (preview) | **Org choice** | New governance preview, not yet documented on Learn. Likely worth enabling for admins once it is. |
-| Newer preview item types (`DatabaseHubTenant`, `DatabaseAgentTenant`, `ArtifactDeploymentPlanPreview`, `ArtifactIQSharePreview`, `ArtifactConsumerIQSharePreview`) | Database hub, Database Agent, deployment plans, Share and Share Subscription items | **Org choice** | Feature enablement. `DatabaseHubTenant` is on by default; the rest are off. Enable individually as evaluated. |
-| Plan settings (`AllowUpgradeToPlannerPersona`, `AllowUpgradeToStakeholderPersona`, `EnableOverConsumptionWarning`, `EnableOneLakeStorage`) | Plan item personas, oversubscription warning, Plan storage in OneLake | **Org choice** | Licensing and product choices for Fabric Plan, not security. |
+| Newer preview item types (`DatabaseAgentTenant`, `ArtifactDeploymentPlanPreview`, `ArtifactIQSharePreview`, `ArtifactConsumerIQSharePreview`) | Database Agent, deployment plans, Share and Share Subscription items | **Off** | Preview workloads, off until evaluated, as for the other preview item types. |
+| `DatabaseHubTenant` | Database hub (preview) | **On** | On by default. A navigation hub over databases the user can already access, not a new item type. |
+| Plan settings (`AllowUpgradeToPlannerPersona`, `AllowUpgradeToStakeholderPersona`, `EnableOverConsumptionWarning`, `EnableOneLakeStorage`) | Plan item personas, oversubscription warning, Plan storage in OneLake | **Microsoft defaults** (personas and warning on, OneLake storage off) | Licensing and product behaviour for Fabric Plan, with no data-boundary effect. Keep the oversubscription warning on for cost visibility. |
 
 ---
 
@@ -421,3 +430,8 @@ baseline and alert on deviation; `scripts/get-tenant-settings.ps1` plus the chec
 - [Azure security baseline for Microsoft Fabric](https://learn.microsoft.com/en-us/security/benchmark/azure/baselines/fabric-security-baseline) (MCSB v1.0)
 - [Microsoft Fabric security fundamentals](https://learn.microsoft.com/en-us/fabric/security/security-fundamentals)
 - [Microsoft Fabric end-to-end security scenario](https://learn.microsoft.com/en-us/fabric/security/security-scenario)
+- [Power BI implementation planning: Tenant administration](https://learn.microsoft.com/en-us/power-bi/guidance/powerbi-implementation-planning-tenant-administration), the Fabric adoption roadmap's guidance on deciding, documenting and reviewing tenant settings
+- [Power BI implementation planning: Information protection](https://learn.microsoft.com/en-us/power-bi/guidance/powerbi-implementation-planning-info-protection), for which export formats carry sensitivity labels
+- [Power BI implementation planning: Content creator security planning](https://learn.microsoft.com/en-us/power-bi/guidance/powerbi-implementation-planning-security-content-creator-planning)
+- [Power BI implementation planning: Subscriptions, licenses, and trials](https://learn.microsoft.com/en-us/power-bi/guidance/powerbi-implementation-planning-subscriptions-licenses-trials)
+- [Microsoft Entra SSO for gateways](https://learn.microsoft.com/en-us/power-bi/connect-data/service-gateway-azure-active-directory-sso) and [Retention and recovery in Fabric](https://learn.microsoft.com/en-us/fabric/admin/retention-recovery)

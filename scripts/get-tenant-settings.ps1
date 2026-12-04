@@ -120,16 +120,34 @@ if ($Baseline) {
     }
 }
 
+# A posture is either a plain string or an object carrying property values alongside it, for the
+# settings whose recommendation includes a value (a retention period, a notification address).
+function Get-PropertyOverrides {
+    param($Setting)
+    if (-not $postures) { return $null }
+    $p = $postures.($Setting.settingName)
+    if ($p -and $p -isnot [string]) { return $p.properties }
+    return $null
+}
+
+function Get-PropertyValue {
+    param($Setting, $Property)
+    $overrides = Get-PropertyOverrides -Setting $Setting
+    if ($overrides -and $null -ne $overrides.($Property.name)) { return [string]$overrides.($Property.name) }
+    return $Property.value
+}
+
 function Get-Posture {
     param($Setting)
     if (-not $postures) { return 'live' }
     $p = $postures.($Setting.settingName)
     if (-not $p) { return 'decide' }
+    if ($p -isnot [string]) { $p = $p.posture }
 
-    # A setting carrying a typed property needs a value to be meaningful. Where the tenant hasn't
-    # set one, asserting 'on' would push an empty value, so it drops to 'decide' instead.
+    # A setting carrying a typed property needs a value to be meaningful. Where neither the baseline
+    # nor the tenant supplies one, asserting 'on' would push an empty value, so it drops to 'decide'.
     if ($p -eq 'on' -and $Setting.properties) {
-        $blank = @($Setting.properties | Where-Object { [string]::IsNullOrWhiteSpace($_.value) })
+        $blank = @($Setting.properties | Where-Object { [string]::IsNullOrWhiteSpace((Get-PropertyValue -Setting $Setting -Property $_)) })
         if ($blank.Count -gt 0) { return 'decide' }
     }
     return $p
@@ -196,7 +214,7 @@ foreach ($s in $settings) {
         foreach ($p in $s.properties) {
             [void]$sb.AppendLine("  $c    {")
             [void]$sb.AppendLine("  $c      name: '$($p.name)'")
-            [void]$sb.AppendLine("  $c      value: '$($p.value)'")
+            [void]$sb.AppendLine("  $c      value: '$(Get-PropertyValue -Setting $s -Property $p)'")
             [void]$sb.AppendLine("  $c      type: '$($p.type)'")
             [void]$sb.AppendLine("  $c    }")
         }

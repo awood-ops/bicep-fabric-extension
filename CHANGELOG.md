@@ -59,7 +59,21 @@ and read back off the assembly at startup. Tags are `vMAJOR.MINOR.PATCH` and mat
   `AutomaticallyUsePBIR` weren't returned by the tenant this capture ran against, which isn't the one
   the original baseline came from. Their postures stay in `scripts/baseline.json` until a retirement
   is confirmed, but they drop out of the generated param file, so the weekly drift check will keep
-  listing them until that's settled. The baseline now asserts 109, leaves 75 as `DECIDE`, and excludes 5.
+  listing them until that's settled.
+- Worked through the `DECIDE` settings against the Well-Architected Framework, the Fabric adoption
+  roadmap's implementation planning and the per-setting Learn pages, and asserted a posture for all but
+  three. Feature settings with no security or lifecycle reason to change keep Microsoft's default.
+  Settings that are legacy, preview, send data to a third party or widen an identity boundary go off:
+  Gen1 dataflows, Datamarts (unsupported since November 2025), Bing and Esri maps, GitHub sync, gateway
+  Entra SSO, per-user usage metrics and the newer preview item types. The PowerPoint add-in and the
+  export formats that can't carry a sensitivity label are scoped to a group. Item and workspace
+  recovery are asserted at 30 days.
+- `scripts/baseline.json` postures can now be an object carrying property values, so settings whose
+  recommendation includes a value (a retention period, the outage notification group, help links) are
+  asserted rather than falling back to `DECIDE` when the capture tenant has nothing set. Placeholders
+  fail the deploy until replaced, as the security group placeholders already do.
+- The baseline now asserts 181, leaves 3 as `DECIDE` (`AdminCustomDisclaimer`, which needs your own
+  wording, and two settings Learn doesn't document yet), and excludes 5.
 
 ## [0.2.0] - 2026-07-31
 
