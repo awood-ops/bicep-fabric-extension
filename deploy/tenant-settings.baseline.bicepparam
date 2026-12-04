@@ -881,6 +881,12 @@ param tenantSettings = [
   {
     name: 'LyraDesktopTenantSwitch'
     enabled: true
+    enabledSecurityGroups: [
+      {
+        graphId: '<security-group-object-id>'
+        name: '<security-group-name>'
+      }
+    ]
   }
   // Share Fabric data with your Microsoft 365 services
   {

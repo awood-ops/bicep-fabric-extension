@@ -89,6 +89,10 @@ and read back off the assembly at startup. Tags are `vMAJOR.MINOR.PATCH` and mat
   `StorytellingTenant`, `ExportToImage`, `ExportToMHTML`, `ExportToWord` and `ExportToXML`, the
   mail-enabled group for `EmailSecurityGroupsOnOutage`, and the four help URLs for
   `TenantSettingPublishGetHelpInfo`.
+- `LyraDesktopTenantSwitch` (Power BI Desktop for Apps) is now scoped to a security group rather than
+  left at Microsoft's tenant-wide default, so the deploy also needs a group for it. Fabric apps built
+  on capacity consume interactive compute that can throttle everything else on that capacity, and the
+  feature arrives with a routine Desktop update rather than a deliberate decision.
 
 ## [0.2.0] - 2026-07-31
 

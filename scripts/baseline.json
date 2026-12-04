@@ -130,7 +130,7 @@
   "EnableOpenAISubprocessor": "off",
   "AllowSendOpenAISubprocessorDataToOtherRegions": "off",
   "CatalystTenantAdminSwitch": "off",
-  "LyraDesktopTenantSwitch": "on",
+  "LyraDesktopTenantSwitch": "on-scoped",
 
   "CreateAppWorkspaces": "on-scoped",
   "ConfigureFolderRetentionPeriod": {"posture": "on", "properties": {"FolderRetentionPeriod": "30"}},
