@@ -1,6 +1,6 @@
 # Fabric tenant settings: rationale and preferred posture
 
-A working reference for the 171 tenant settings exposed by `GET /v1/admin/tenantsettings`, with what
+A working reference for the 189 tenant settings exposed by `GET /v1/admin/tenantsettings`, with what
 each one does, a preferred default, and the reasoning behind it.
 
 ## How to read this
@@ -35,15 +35,15 @@ Two structural points worth internalising before changing anything:
 
 ## The risk concentration
 
-Not all 171 matter equally. Roughly:
+Not all 189 matter equally. Roughly:
 
 - **Export and sharing (33 settings)** is where data leaves the tenant. Highest concentration of
   genuine exfiltration risk, and the group most worth going through line by line.
-- **Advanced networking (5)** and **Admin API / Developer (10)** are small but high-leverage, since they
+- **Advanced networking (5)** and **Admin API / Developer (11)** are small but high-leverage, since they
   govern how the tenant is reached and who can automate against it.
 - **Information protection (7)** is the classification layer everything else keys off. If these are
   all off, label-based controls elsewhere have nothing to enforce.
-- **Integration (26)** is mostly per-connector SSO toggles, low individual risk, but each one sends
+- **Integration (27)** is mostly per-connector SSO toggles, low individual risk, but each one sends
   user identity to a third party, so they should be on only where that connector is actually used.
 - The long tail (**preview items, visuals, Q&A, insights, scorecards**) is mostly feature enablement
   where the honest answer is "org choice".
@@ -196,6 +196,7 @@ Who can automate against the tenant, and how much they see.
 | `BlockResourceKeyAuthentication` | Block resource-key auth for streaming datasets | **On** | Kills a shared-secret auth path. Straightforward hardening, and it pushes you towards Entra identities. |
 | `Embedding` | Embed content in apps ("for your customers") | **Off unless needed** | Embedded analytics is a deliberate architecture, not a default. |
 | `ConfigureFabricIdentityTenantLimit` | Cap on Fabric identities in the tenant | **Org choice** | Defaults to 10,000. A guardrail against runaway workspace-identity creation. |
+| `FabricManagedIdentityTenantSetting` | Users can create Fabric managed identities (preview) | **Off unless needed** | Every one is a new identity that can be granted access elsewhere. Scope to the people who own identity design, and keep `ConfigureFabricIdentityTenantLimit` as the backstop. |
 
 ---
 
@@ -239,7 +240,7 @@ is simple: **on only for connectors actually in use**.
 
 | Setting | What it does | Preferred | Why |
 | --- | --- | --- | --- |
-| `SnowflakeSSO`, `RedshiftSSO`, `DremioSSO`, `GoogleBigQuerySSO`, `DenodoForPowerBISSO`, `StarburstAadSSO` | Per-connector SSO | **Off unless that connector is used** | Each sends user token info externally. SSO itself is good practice (MCSB IM-5), and the risk is leaving unused ones on. |
+| `SnowflakeSSO`, `OracleSSO`, `RedshiftSSO`, `DremioSSO`, `GoogleBigQuerySSO`, `DenodoForPowerBISSO`, `StarburstAadSSO` | Per-connector SSO | **Off unless that connector is used** | Each sends user token info externally. SSO itself is good practice (MCSB IM-5), and the risk is leaving unused ones on. |
 | `AADSSOForGateway` | Entra SSO for on-premises gateway | **On if gateway used** | Delegated identity beats stored credentials. |
 | `AADSSOForVnetGateway` | Entra SSO for VNet gateway | **On if VNet gateway used** | As above. |
 | `ASShareableCloudConnectionBindingSecurityModeTenant` | Granular access control for all data connections | **On** | Disconnects shared items when edited by users lacking connection rights. Closes a real privilege-inheritance gap. |
@@ -273,6 +274,10 @@ The controlling question is **data residency**, not whether AI is "safe".
 | `PreppedForCopilotContentDiscovery` | Only approved items in standalone Copilot | **On** | Constrains Copilot to curated, quality-checked items. Cheap guardrail. |
 | `MicrosoftFoundryTelemetry` | Agent metadata to Microsoft Foundry | **Off unless needed** | Sends metadata to an App Insights resource possibly outside your region/boundary. |
 | `AllowA365Observability` | Operations Agent data to Agent 365 (preview) | **Off unless needed** | Same class of cross-boundary processing. |
+| `EnableOpenAISubprocessor` | Copilot, AI agents and other AI experiences powered by OpenAI as a Microsoft subprocessor | **Off unless needed** | Off by default. Moves model processing from Azure OpenAI to OpenAI-operated models, which Microsoft lists as outside FedRAMP High, PCI DSS, HITRUST and SOC 1 coverage. If a feature needs it, scope to the same pilot group as `EnableAOAI`. |
+| `AllowSendOpenAISubprocessorDataToOtherRegions` | Process OpenAI-subprocessor data outside your geo/compliance boundary | **Off** | Same residency question as `AllowSendAOAIDataToOtherRegions`, for the subprocessor path. |
+| `CatalystTenantAdminSwitch` | Users can access Microsoft Copilot in Power BI and Fabric | **Off unless needed** | Off by default and another Copilot entry point. Enable alongside `EnableAOAI` for the same scoped group rather than tenant-wide. |
+| `LyraDesktopTenantSwitch` | Power BI Desktop for Apps (preview) | **Org choice** | On by default. Feature enablement; the AI data path is still governed by `EnableAOAI`. |
 
 ---
 
@@ -285,7 +290,7 @@ The controlling question is **data residency**, not whether AI is "safe".
 | `ConfigureArtifactRetentionPeriod` | Fabric item recovery | **On** | **Off means item deletion is permanent and immediate.** Cheap insurance against accidental and malicious deletion alike. |
 | `RestrictMyFolderCapacity` | Block reassigning My Workspace off Premium | **On** | Keeps personal workspaces on governed capacity. |
 | `UseDatasetsAcrossWorkspaces` | Reuse semantic models across workspaces | **On** | Still requires Build permission. Supports a single-source-of-truth model. |
-| `AutomaticallyUsePBIR` | Auto-convert reports to PBIR format | **Org choice** | Source-control-friendly format; helps Git workflows. Preview. |
+| `AutomaticallyUsePBIR` | Auto-convert reports to PBIR format | **Org choice** | Source-control-friendly format; helps Git workflows. Preview. Not returned by the tenant used for the December 2026 capture, possibly because PBIR became the default; kept until confirmed. |
 
 ---
 
@@ -337,6 +342,8 @@ the workload publisher.
 | Setting | What it does | Preferred | Why |
 | --- | --- | --- | --- |
 | `PlatformMonitoringTenantSetting` | Workspace admins enable monitoring | **On** | Supports MCSB LT-3. Creates a read-only Eventhouse per workspace. |
+| `AllowMonitoringDataCollection` | Allow monitoring data collection | **Org choice** | New and not yet documented on Learn. Revisit once Microsoft says what is collected and where it's stored. |
+| `MonitoringTenant` | Users can create Monitoring items (preview) | **Org choice** | Preview item type. Same treatment as the other preview workloads. |
 | `LogAnalyticsAttachForWorkspaceAdmins` | Log Analytics connections | **On (scoped)** | Route to a SIEM. MCSB LT-5 wants centralised log management. |
 | `UsageMetrics` | Usage metrics for content creators | **On** | Adoption and stale-content insight. |
 | `UsageMetricsTrackUserLevelInfo` | Per-user data in usage metrics | **Org choice** | Exposes names and emails to *content creators*, not just admins. Privacy/works-council question. |
@@ -357,14 +364,18 @@ Largely functional. Defaults are reasonable; decide on use case.
 | `PublishContentPack` | Publish apps org-wide | **On (scoped)** | Restrict who can publish to the entire organisation. |
 | `M365DataSharing` | Share Fabric data with M365 services | **Org choice** | Improves M365 search/recommendations; users only see what they can access. Auto-enabled only when both tenants share a region. |
 | `WorkspaceCmk` | Customer-managed keys | **Off unless required** | MCSB DP-5: use CMK "if required for regulatory compliance". Real operational burden: lose the key, lose the data. Not free security. |
+| `CMKForWorkspace_CrossTenantValidationBypass` | Allow cross-tenant customer-managed keys | **Off** | Lets a workspace use a key held in another tenant's Key Vault, so a party outside your tenant controls access to your data. Only for a deliberate multi-tenant key design. |
 | `BlockAutoDiscoverAndPackageRefresh` | Block republish / disable package refresh | **Org choice** | Locks model updates to the owner. |
 | `WebModelingTenantSwitch` | Edit semantic models in the service | **Org choice** | Governance preference, weighing browser editing against source-controlled Desktop. |
 | `EnableReassignDataDomainSwitch` | Admins override workspace domain assignment | **On** | Administrative flexibility, admin-only. |
 | `AllowFreeTrial` | Users can start Fabric trials | **Org choice** | Cost governance more than security, since trials create real capacity. |
 | `EmailSecurityGroupsOnOutage` / `InProductOutageNotification` | Outage notifications | **On** | Free operational awareness. Point at a monitored mail-enabled group. |
 | `FabricGAWorkloads` | Users can create Fabric items | **On (scoped)** | The master switch for Fabric item creation. |
-| Preview item types (`OntologyPreview`, `DigitalOperationsPreview`, `ArtifactDBTItemTenantSwitch`, `AppBackendTenant`, `ArtifactMirroredCatalogPreview`, `EventDefinitionTenantSwitch`, `MLModelEndpointsTenantSwitch`, `RTHAnomalyDetectionTenantSwitch`, `ArtifactDatabricksStoragePreview`) | Enable preview workloads | **Off by default** | Enable individually as evaluated. Preview terms apply, and preview features change without the usual guarantees. |
+| Preview item types (`OntologyPreview`, `DigitalOperationsPreview`, `ArtifactDBTItemTenantSwitch`, `AppBackendTenant`, `ArtifactMirroredCatalogPreview`, `EventDefinitionTenantSwitch`, `MLModelEndpointsTenantSwitch`, `RTHAnomalyDetectionTenantSwitch`, `ArtifactDatabricksStoragePreview`) | Enable preview workloads | **Off by default** | Enable individually as evaluated. `AppBackendTenant`, `ArtifactMirroredCatalogPreview` and `ArtifactDatabricksStoragePreview` weren't returned by the tenant used for the December 2026 capture; kept here until a retirement is confirmed. Preview terms apply, and preview features change without the usual guarantees. |
 | `EnableAnonymousDataAccessForFabricApps` | Anonymous data access for Fabric Apps | **Off** | Unauthenticated internet users querying your data. Treat with the same seriousness as Publish to web. |
+| `AllowAnonymousAccessForStaticHostedFabricApps` | Allow public-facing Fabric apps (preview) | **Off** | **On by default.** Lets an app's hosted frontend be served to anyone with the URL, without signing in. Same class of decision as Publish to web: enable for a named group if you genuinely publish public apps. |
+| `EnforceStrictCspForStaticHostedFabricApps` | Strict content security policy for static-hosted Fabric apps (preview) | **On** | Blocks app frontends from loading or calling anything outside Fabric, Power BI and the app's own backend. Can break deployed apps that use external scripts, fonts or WebAssembly, so test with a small group first. |
+| `ForceEmbeddedOnlyForStaticHostedFabricApps` | Force embedded-only hosting for static-hosted Fabric apps (preview) | **Org choice** | Restricts apps to running embedded in Fabric. Tighter, but depends on how your apps are meant to be used. |
 | `FabricFeedbackTenantSwitch` / `FabricPromotionTenantSwitch` / `ExpFlightingTenant` | Surveys, conference promos, UX experiments | **Org choice** | Cosmetic. |
 | `AzureMapsInFabric` / `AzureMapsWeatherServices` | Azure Maps services and weather data | **Org choice** | Feature enablement. Weather data is sourced from AccuWeather. |
 | `AzureMapsInFabricCrossRegionDataProcessing` | Azure Maps data processed outside your boundary | **Off if data residency matters** | Residency decision, same as the Integration-group Azure Maps toggles. |
@@ -381,6 +392,9 @@ Largely functional. Defaults are reasonable; decide on use case.
 | `QnaLsdlSharing` | Share Q&A synonyms org-wide | **Org choice** | Improves natural-language quality. |
 | `QueryScaleOutTenant` | Scale out queries for large semantic models | **On** | Performance; no security impact. |
 | `PowerBIGoalsTenant` | Create and use Scorecards | **Org choice** | Feature enablement. |
+| `PolicySetTenantSwitch` | Policies (preview) | **Org choice** | New governance preview, not yet documented on Learn. Likely worth enabling for admins once it is. |
+| Newer preview item types (`DatabaseHubTenant`, `DatabaseAgentTenant`, `ArtifactDeploymentPlanPreview`, `ArtifactIQSharePreview`, `ArtifactConsumerIQSharePreview`) | Database hub, Database Agent, deployment plans, Share and Share Subscription items | **Org choice** | Feature enablement. `DatabaseHubTenant` is on by default; the rest are off. Enable individually as evaluated. |
+| Plan settings (`AllowUpgradeToPlannerPersona`, `AllowUpgradeToStakeholderPersona`, `EnableOverConsumptionWarning`, `EnableOneLakeStorage`) | Plan item personas, oversubscription warning, Plan storage in OneLake | **Org choice** | Licensing and product choices for Fabric Plan, not security. |
 
 ---
 
@@ -391,12 +405,12 @@ Three practical notes.
 **Sequence the networking changes.** `BlockAccessFromPublicNetworks` before a working Private Link
 locks everyone out, including the admin making the change. Prove the private path first.
 
-**Scope before you enable.** For the ~107 settings supporting security groups, `On (scoped)` is
+**Scope before you enable.** For the ~121 settings supporting security groups, `On (scoped)` is
 nearly always better than `On`. The Bicep model in this repo expresses that directly through
 `enabledSecurityGroups`.
 
 **Treat this as drift detection, not a one-off.** New settings appear regularly. This capture found
-171, and that number moves. The Well-Architected guidance is to compare live configuration against a
+189, and that number moves. The Well-Architected guidance is to compare live configuration against a
 baseline and alert on deviation; `scripts/get-tenant-settings.ps1` plus the checked-in
 `deploy/tenant-settings.baseline.bicepparam` is how that works here, with `scripts/baseline.json` holding the posture for each setting so this document's recommendations are machine-readable rather than prose only.
 

@@ -68,6 +68,7 @@
   "BlockResourceKeyAuthentication": "on",
   "Embedding": "off",
   "ConfigureFabricIdentityTenantLimit": "decide",
+  "FabricManagedIdentityTenantSetting": "off",
 
   "EimInformationProtectionEdit": "on",
   "EimInformationProtectionDataSourceInheritanceSetting": "on",
@@ -85,6 +86,8 @@
   "OneLakeCatalogSubItemDiscovery": "on",
 
   "SnowflakeSSO": "off",
+
+  "OracleSSO": "decide",
   "RedshiftSSO": "off",
   "DremioSSO": "off",
   "GoogleBigQuerySSO": "off",
@@ -120,6 +123,10 @@
   "PreppedForCopilotContentDiscovery": "on",
   "MicrosoftFoundryTelemetry": "off",
   "AllowA365Observability": "off",
+  "EnableOpenAISubprocessor": "off",
+  "AllowSendOpenAISubprocessorDataToOtherRegions": "off",
+  "CatalystTenantAdminSwitch": "off",
+  "LyraDesktopTenantSwitch": "decide",
 
   "CreateAppWorkspaces": "on-scoped",
   "ConfigureFolderRetentionPeriod": "on",
@@ -151,6 +158,10 @@
   "RScriptVisual": "off",
 
   "PlatformMonitoringTenantSetting": "on",
+
+  "AllowMonitoringDataCollection": "decide",
+
+  "MonitoringTenant": "decide",
   "LogAnalyticsAttachForWorkspaceAdmins": "on-scoped",
   "UsageMetrics": "on",
   "UsageMetricsTrackUserLevelInfo": "decide",
@@ -164,6 +175,7 @@
   "PublishContentPack": "on-scoped",
   "M365DataSharing": "decide",
   "WorkspaceCmk": "off",
+  "CMKForWorkspace_CrossTenantValidationBypass": "off",
   "BlockAutoDiscoverAndPackageRefresh": "decide",
   "WebModelingTenantSwitch": "decide",
   "EnableReassignDataDomainSwitch": "on",
@@ -184,6 +196,9 @@
   "RTHAnomalyDetectionTenantSwitch": "off",
   "ArtifactDatabricksStoragePreview": "off",
   "EnableAnonymousDataAccessForFabricApps": "off",
+  "AllowAnonymousAccessForStaticHostedFabricApps": "off",
+  "EnforceStrictCspForStaticHostedFabricApps": "on",
+  "ForceEmbeddedOnlyForStaticHostedFabricApps": "decide",
   "AllowOperatorInsightsTenantSwitch": "decide",
   "ShowActivatorEntryPointsTenantSwitch": "decide",
   "FabricFeedbackTenantSwitch": "decide",
@@ -193,6 +208,16 @@
   "RealTimeDashboardEmbeddedApp": "off",
   "QueryScaleOutTenant": "on",
   "PowerBIGoalsTenant": "decide",
+  "PolicySetTenantSwitch": "decide",
+  "DatabaseHubTenant": "decide",
+  "DatabaseAgentTenant": "decide",
+  "ArtifactDeploymentPlanPreview": "decide",
+  "ArtifactIQSharePreview": "decide",
+  "ArtifactConsumerIQSharePreview": "decide",
+  "AllowUpgradeToPlannerPersona": "decide",
+  "AllowUpgradeToStakeholderPersona": "decide",
+  "EnableOverConsumptionWarning": "decide",
+  "EnableOneLakeStorage": "decide",
   "DatamartTenant": "decide",
   "CDSAManagement": "decide",
   "AdminDataExploreViewPermission": "decide",

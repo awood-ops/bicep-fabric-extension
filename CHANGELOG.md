@@ -47,6 +47,19 @@ and read back off the assembly at startup. Tags are `vMAJOR.MINOR.PATCH` and mat
   `docs/tenant-settings-guidance.md`. The regenerated baseline also picks up a Microsoft-side title
   change on `EnableAOAI` and new group-scoping on `ExportVisualImageTenant`. Setting counts across the
   README and guidance move from 169 to 171.
+- Picked up 22 more tenant settings Microsoft has added, taking the total from 171 to 189 (121 of them
+  group-scopable). The ones with a security answer are asserted: `AllowAnonymousAccessForStaticHostedFabricApps`
+  `off` (public-facing Fabric apps, which is **on** by default), `EnforceStrictCspForStaticHostedFabricApps`
+  `on`, and `off` for `CMKForWorkspace_CrossTenantValidationBypass`, `EnableOpenAISubprocessor`,
+  `AllowSendOpenAISubprocessorDataToOtherRegions`, `CatalystTenantAdminSwitch` and
+  `FabricManagedIdentityTenantSetting`. The other 15 are new preview item types, Fabric Plan settings,
+  `OracleSSO`, and two settings Learn doesn't document yet (`AllowMonitoringDataCollection`,
+  `PolicySetTenantSwitch`), all left `decide`. Each gets a row in `docs/tenant-settings-guidance.md`.
+- `AppBackendTenant`, `ArtifactDatabricksStoragePreview`, `ArtifactMirroredCatalogPreview` and
+  `AutomaticallyUsePBIR` weren't returned by the tenant this capture ran against, which isn't the one
+  the original baseline came from. Their postures stay in `scripts/baseline.json` until a retirement
+  is confirmed, but they drop out of the generated param file, so the weekly drift check will keep
+  listing them until that's settled. The baseline now asserts 109, leaves 75 as `DECIDE`, and excludes 5.
 
 ## [0.2.0] - 2026-07-31
 

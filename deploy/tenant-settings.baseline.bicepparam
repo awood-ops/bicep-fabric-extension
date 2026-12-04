@@ -15,11 +15,11 @@
 //     verdict. Review against your own risk tolerance before applying.
 using 'main.bicep'
 param tenantSettings = [
-  // Microsoft Entra single sign-on for data gateway
-  // DECIDE - no default recommended. Currently: true
+  // Microsoft Entra single sign-on for on-premises data gateway
+  // DECIDE - no default recommended. Currently: false
   // {
   //   name: 'AADSSOForGateway'
-  //   enabled: true
+  //   enabled: false
   // }
   // Microsoft Entra single sign-on for virtual network (VNet) data gateway
   // DECIDE - no default recommended. Currently: false
@@ -61,6 +61,11 @@ param tenantSettings = [
     name: 'AllowA365Observability'
     enabled: false
     delegateToCapacity: true
+  }
+  // Allow public-facing Fabric apps (preview)
+  {
+    name: 'AllowAnonymousAccessForStaticHostedFabricApps'
+    enabled: false
   }
   // Show user data in the Fabric Capacity Metrics app and reports
   // DECIDE - no default recommended. Currently: true
@@ -126,6 +131,13 @@ param tenantSettings = [
     name: 'AllowGuestUserToAccessSharedContent'
     enabled: false
   }
+  // Allow monitoring data collection
+  // DECIDE - no default recommended. Currently: false
+  // {
+  //   name: 'AllowMonitoringDataCollection'
+  //   enabled: false
+  //   delegateToCapacity: false
+  // }
   // Allow non-Entra ID auth in Eventstream
   {
     name: 'AllowNonEntraADAuthInEventStream'
@@ -150,14 +162,20 @@ param tenantSettings = [
   //   delegateToCapacity: true
   // }
   // Allow DirectQuery connections to Power BI semantic models
-  // DECIDE - no default recommended. Currently: false
+  // DECIDE - no default recommended. Currently: true
   // {
   //   name: 'AllowPowerBIASDQOnTenant'
-  //   enabled: false
+  //   enabled: true
   // }
   // Data sent to Azure OpenAI can be processed outside your capacity's geographic region, compliance boundary, or national cloud instance
   {
     name: 'AllowSendAOAIDataToOtherRegions'
+    enabled: false
+    delegateToCapacity: false
+  }
+  // Data sent to OpenAI as a Microsoft Subprocessor can be processed outside your capacity's geographic region, compliance boundary, or national cloud instance
+  {
+    name: 'AllowSendOpenAISubprocessorDataToOtherRegions'
     enabled: false
     delegateToCapacity: false
   }
@@ -193,17 +211,25 @@ param tenantSettings = [
     name: 'AllowStoreAOAIDataInOtherRegions'
     enabled: false
   }
+  // Users can upgrade to a Planner persona
+  // DECIDE - no default recommended. Currently: true
+  // {
+  //   name: 'AllowUpgradeToPlannerPersona'
+  //   enabled: true
+  //   delegateToCapacity: true
+  // }
+  // Users can upgrade to a Stakeholder persona
+  // DECIDE - no default recommended. Currently: true
+  // {
+  //   name: 'AllowUpgradeToStakeholderPersona'
+  //   enabled: true
+  //   delegateToCapacity: true
+  // }
   // Allow data processing outside geographic region for Azure AI services
   {
     name: 'AllowUserDataProcessedByAiServicesOutOfGeo'
     enabled: false
     delegateToCapacity: false
-  }
-  // Enable Fabric App Items (preview)
-  {
-    name: 'AppBackendTenant'
-    enabled: false
-    delegateToCapacity: true
   }
   // Push apps to end users
   // DECIDE - no default recommended. Currently: true
@@ -211,35 +237,44 @@ param tenantSettings = [
   //   name: 'AppPush'
   //   enabled: true
   // }
-  // Users can create Azure Databricks Storage items (preview)
-  {
-    name: 'ArtifactDatabricksStoragePreview'
-    enabled: false
-    delegateToCapacity: true
-  }
+  // Enable Share Subscription Item (preview)
+  // DECIDE - no default recommended. Currently: false
+  // {
+  //   name: 'ArtifactConsumerIQSharePreview'
+  //   enabled: false
+  //   delegateToCapacity: true
+  // }
   // Users can create dbt job items (preview)
   {
     name: 'ArtifactDBTItemTenantSwitch'
     enabled: false
     delegateToCapacity: false
   }
-  // Enable new mirrored catalog items (preview)
-  {
-    name: 'ArtifactMirroredCatalogPreview'
-    enabled: false
-    delegateToCapacity: true
-  }
-  // Use global search for Power BI
+  // Users can create deployment plan (preview) items
   // DECIDE - no default recommended. Currently: false
+  // {
+  //   name: 'ArtifactDeploymentPlanPreview'
+  //   enabled: false
+  //   delegateToCapacity: true
+  // }
+  // Enable Share Item (preview)
+  // DECIDE - no default recommended. Currently: false
+  // {
+  //   name: 'ArtifactIQSharePreview'
+  //   enabled: false
+  //   delegateToCapacity: true
+  // }
+  // Use global search for Power BI
+  // DECIDE - no default recommended. Currently: true
   // {
   //   name: 'ArtifactSearchTenant'
-  //   enabled: false
+  //   enabled: true
   // }
   // Microsoft can store query text to aid in support investigations
-  // DECIDE - no default recommended. Currently: false
+  // DECIDE - no default recommended. Currently: true
   // {
   //   name: 'ASCollectQueryTextTelemetryTenantSwitch'
-  //   enabled: false
+  //   enabled: true
   // }
   // Enable granular access control for all data connections
   {
@@ -259,22 +294,16 @@ param tenantSettings = [
   //   enabled: true
   // }
   // Show entry points for insights (preview)
-  // DECIDE - no default recommended. Currently: false
+  // DECIDE - no default recommended. Currently: true
   // {
   //   name: 'AutomatedInsightsEntryPoints'
-  //   enabled: false
+  //   enabled: true
   // }
   // Receive notifications for top insights (preview)
-  // DECIDE - no default recommended. Currently: false
+  // DECIDE - no default recommended. Currently: true
   // {
   //   name: 'AutomatedInsightsTenant'
-  //   enabled: false
-  // }
-  // Automatically convert and store reports using Power BI enhanced metadata format (PBIR) (preview)
-  // DECIDE - no default recommended. Currently: false
-  // {
-  //   name: 'AutomaticallyUsePBIR'
-  //   enabled: false
+  //   enabled: true
   // }
   // Users can use the Azure Maps visual
   // DECIDE - no default recommended. Currently: true
@@ -331,6 +360,11 @@ param tenantSettings = [
     name: 'BlockResourceKeyAuthentication'
     enabled: true
   }
+  // Users can access Microsoft Copilot in Power BI and Microsoft Fabric
+  {
+    name: 'CatalystTenantAdminSwitch'
+    enabled: false
+  }
   // Create and use Gen1 dataflows
   // DECIDE - no default recommended. Currently: true
   // {
@@ -361,11 +395,16 @@ param tenantSettings = [
       }
     ]
   }
+  // Allow cross-tenant customer-managed keys
+  {
+    name: 'CMKForWorkspace_CrossTenantValidationBypass'
+    enabled: false
+  }
   // Fabric item recovery
-  // DECIDE - no default recommended. Currently: false
+  // DECIDE - no default recommended. Currently: true
   // {
   //   name: 'ConfigureArtifactRetentionPeriod'
-  //   enabled: false
+  //   enabled: true
   //   properties: [
   //     {
   //       name: 'ArtifactRetentionPeriod'
@@ -427,17 +466,30 @@ param tenantSettings = [
       }
     ]
   }
-  // Create Datamarts (preview)
+  // Users can set up Database Agent (preview)
   // DECIDE - no default recommended. Currently: false
   // {
-  //   name: 'DatamartTenant'
+  //   name: 'DatabaseAgentTenant'
   //   enabled: false
   // }
+  // Users can access the Database hub (preview)
+  // DECIDE - no default recommended. Currently: true
+  // {
+  //   name: 'DatabaseHubTenant'
+  //   enabled: true
+  //   delegateToCapacity: true
+  // }
+  // Create Datamarts (preview)
+  // DECIDE - no default recommended. Currently: true
+  // {
+  //   name: 'DatamartTenant'
+  //   enabled: true
+  // }
   // Allow Microsoft Purview to secure AI interactions
-  // DECIDE - no default recommended. Currently: false
+  // DECIDE - no default recommended. Currently: true
   // {
   //   name: 'DataSecurityForAIInteractions'
-  //   enabled: false
+  //   enabled: true
   // }
   // Semantic Model Execute Queries REST API
   {
@@ -535,10 +587,10 @@ param tenantSettings = [
     enabled: false
   }
   // Users can set up email subscriptions
-  // DECIDE - no default recommended. Currently: false
+  // DECIDE - no default recommended. Currently: true
   // {
   //   name: 'EmailSubscriptionTenant'
-  //   enabled: false
+  //   enabled: true
   // }
   // Embed content in apps
   {
@@ -568,15 +620,41 @@ param tenantSettings = [
     enabled: false
   }
   // ArcGIS GeoAnalytics for Fabric Runtime
-  // DECIDE - no default recommended. Currently: true
+  // DECIDE - no default recommended. Currently: false
   // {
   //   name: 'EnableEsriLibraries'
+  //   enabled: false
+  //   delegateToCapacity: true
+  // }
+  // Store new Plan items in OneLake
+  // DECIDE - no default recommended. Currently: false
+  // {
+  //   name: 'EnableOneLakeStorage'
+  //   enabled: false
+  //   delegateToWorkspace: true
+  //   delegateToCapacity: true
+  // }
+  // Users can use Copilot, AI Agents and other AI experiences powered by OpenAI as a Microsoft Subprocessor
+  {
+    name: 'EnableOpenAISubprocessor'
+    enabled: false
+    delegateToCapacity: false
+  }
+  // Show Oversubscription Warning
+  // DECIDE - no default recommended. Currently: true
+  // {
+  //   name: 'EnableOverConsumptionWarning'
   //   enabled: true
   //   delegateToCapacity: true
   // }
   // Allow tenant and domain admins to override workspace assignments (preview)
   {
     name: 'EnableReassignDataDomainSwitch'
+    enabled: true
+  }
+  // Enforce a strict content security policy for static-hosted Fabric Apps (preview)
+  {
+    name: 'EnforceStrictCspForStaticHostedFabricApps'
     enabled: true
   }
   // Use ArcGIS Maps for Power BI
@@ -592,10 +670,10 @@ param tenantSettings = [
     delegateToCapacity: false
   }
   // Help Power BI optimize your experience
-  // DECIDE - no default recommended. Currently: false
+  // DECIDE - no default recommended. Currently: true
   // {
   //   name: 'ExpFlightingTenant'
-  //   enabled: false
+  //   enabled: true
   // }
   // Download reports
   {
@@ -633,34 +711,34 @@ param tenantSettings = [
   //   delegateToDomain: false
   // }
   // Export reports as MHTML documents
-  // DECIDE - no default recommended. Currently: false
+  // DECIDE - no default recommended. Currently: true
   // {
   //   name: 'ExportToMHTML'
-  //   enabled: false
+  //   enabled: true
   //   delegateToWorkspace: false
   //   delegateToDomain: false
   // }
   // Export reports as PowerPoint presentations or PDF documents
-  // DECIDE - no default recommended. Currently: false
+  // DECIDE - no default recommended. Currently: true
   // {
   //   name: 'ExportToPowerPoint'
-  //   enabled: false
+  //   enabled: true
   //   delegateToWorkspace: false
   //   delegateToDomain: false
   // }
   // Export reports as Word documents
-  // DECIDE - no default recommended. Currently: false
+  // DECIDE - no default recommended. Currently: true
   // {
   //   name: 'ExportToWord'
-  //   enabled: false
+  //   enabled: true
   //   delegateToWorkspace: false
   //   delegateToDomain: false
   // }
   // Export reports as XML documents
-  // DECIDE - no default recommended. Currently: false
+  // DECIDE - no default recommended. Currently: true
   // {
   //   name: 'ExportToXML'
-  //   enabled: false
+  //   enabled: true
   //   delegateToWorkspace: false
   //   delegateToDomain: false
   // }
@@ -669,12 +747,6 @@ param tenantSettings = [
   // {
   //   name: 'ExportVisualImageTenant'
   //   enabled: true
-  //   enabledSecurityGroups: [
-  //     {
-  //       graphId: '<security-group-object-id>'
-  //       name: '<security-group-name>'
-  //     }
-  //   ]
   // }
   // Guest users can work with shared semantic models in their own tenants
   {
@@ -721,6 +793,11 @@ param tenantSettings = [
     ]
     delegateToCapacity: true
   }
+  // Users can create Fabric managed identities (preview)
+  {
+    name: 'FabricManagedIdentityTenantSetting'
+    enabled: false
+  }
   // Users can be informed of upcoming conferences featuring Microsoft Fabric when they are logged in to Fabric
   // DECIDE - no default recommended. Currently: true
   // {
@@ -732,6 +809,12 @@ param tenantSettings = [
     name: 'FabricThirdPartyWorkloads'
     enabled: false
   }
+  // Force embedded-only hosting for static-hosted Fabric Apps (preview)
+  // DECIDE - no default recommended. Currently: false
+  // {
+  //   name: 'ForceEmbeddedOnlyForStaticHostedFabricApps'
+  //   enabled: false
+  // }
   // Users can sync workspace items with GitHub repositories 
   // DECIDE - no default recommended. Currently: false
   // {
@@ -823,11 +906,17 @@ param tenantSettings = [
   //   name: 'LoopIntegration'
   //   enabled: true
   // }
+  // Users can use Power BI Desktop for Apps (preview)
+  // DECIDE - no default recommended. Currently: true
+  // {
+  //   name: 'LyraDesktopTenantSwitch'
+  //   enabled: true
+  // }
   // Share Fabric data with your Microsoft 365 services
-  // DECIDE - no default recommended. Currently: false
+  // DECIDE - no default recommended. Currently: true
   // {
   //   name: 'M365DataSharing'
-  //   enabled: false
+  //   enabled: true
   //   properties: [
   //     {
   //       name: 'M365DataSharingAcrossGeos'
@@ -846,18 +935,25 @@ param tenantSettings = [
     name: 'MLModelEndpointsTenantSwitch'
     enabled: false
   }
+  // Users can create Monitoring items (preview)
+  // DECIDE - no default recommended. Currently: false
+  // {
+  //   name: 'MonitoringTenant'
+  //   enabled: false
+  //   delegateToCapacity: true
+  // }
   // Semantic model owners can choose to automatically update semantic models from files imported from OneDrive or SharePoint
   {
     name: 'ODSPRefreshEnforcementTenantAllowAutomaticUpdate'
     enabled: false
   }
-  // Users can share links to Power BI files stored in OneDrive and SharePoint through Power BI Desktop (preview)
+  // Users can share links to Power BI files stored in OneDrive and SharePoint through Power BI Desktop
   // DECIDE - no default recommended. Currently: true
   // {
   //   name: 'OneDriveSharePointAllowSharingTenantSetting'
   //   enabled: true
   // }
-  // Users can view Power BI files saved in OneDrive and SharePoint (preview)
+  // Users can view Power BI files saved in OneDrive and SharePoint
   // DECIDE - no default recommended. Currently: true
   // {
   //   name: 'OneDriveSharePointViewerIntegrationTenantSettingV2'
@@ -894,19 +990,32 @@ param tenantSettings = [
     enabled: false
     delegateToCapacity: true
   }
+  // Enable Oracle SSO
+  // DECIDE - no default recommended. Currently: false
+  // {
+  //   name: 'OracleSSO'
+  //   enabled: false
+  // }
   // Workspace admins can turn on monitoring for their workspaces (preview)
   {
     name: 'PlatformMonitoringTenantSetting'
     enabled: true
     delegateToCapacity: true
   }
+  // Policies (preview)
+  // DECIDE - no default recommended. Currently: false
+  // {
+  //   name: 'PolicySetTenantSwitch'
+  //   enabled: false
+  //   delegateToCapacity: true
+  // }
   // Create and use Scorecards
   // DECIDE - no default recommended. Currently: true
   // {
   //   name: 'PowerBIGoalsTenant'
   //   enabled: true
   // }
-  // Users can use the Power BI Model Context Protocol server endpoint (preview)
+  // Users can use the Power BI Model Context Protocol server endpoints (preview)
   {
     name: 'PowerBIMCP'
     enabled: false
@@ -919,10 +1028,10 @@ param tenantSettings = [
     delegateToDomain: true
   }
   // Print dashboards and reports
-  // DECIDE - no default recommended. Currently: false
+  // DECIDE - no default recommended. Currently: true
   // {
   //   name: 'Printing'
-  //   enabled: false
+  //   enabled: true
   // }
   // Featured content
   // DECIDE - no default recommended. Currently: true
@@ -1030,10 +1139,10 @@ param tenantSettings = [
   //   enabled: true
   // }
   // All Power BI users can see "Set alert" button to create Fabric Activator alerts
-  // DECIDE - no default recommended. Currently: false
+  // DECIDE - no default recommended. Currently: true
   // {
   //   name: 'ShowActivatorEntryPointsTenantSwitch'
-  //   enabled: false
+  //   enabled: true
   // }
   // Snowflake SSO
   {
@@ -1113,10 +1222,10 @@ param tenantSettings = [
     enabled: true
   }
   // Integration with SharePoint and Microsoft Lists
-  // DECIDE - no default recommended. Currently: false
+  // DECIDE - no default recommended. Currently: true
   // {
   //   name: 'VisualizeListInPowerBI'
-  //   enabled: false
+  //   enabled: true
   // }
   // Web content on dashboard tiles
   {
