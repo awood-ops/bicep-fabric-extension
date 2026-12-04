@@ -1,19 +1,85 @@
 # bicep-fabric-extension
 
-A [Bicep local extension](https://github.com/Azure/bicep/blob/main/docs/experimental/local-deploy-dotnet-quickstart.md) for Microsoft Fabric, covering `Workspace`, `Domain`, and `TenantSetting` resources (`Create`/`Delete`, `Create`/`Update` for the latter), plus the Entra security groups, service principal, Fabric capacity, and Key Vault around it, all declared as Bicep.
+[![Bicep](https://img.shields.io/badge/Bicep-local%20extension-0078D4?logo=microsoftazure&logoColor=white)](https://github.com/Azure/bicep/blob/main/docs/experimental/local-deploy-dotnet-quickstart.md)
+[![.NET](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&logoColor=white)](extension/FabricLocalExtension.csproj)
+[![Version](https://img.shields.io/badge/version-0.2.0-brightgreen)](CHANGELOG.md)
+[![Fabric tenant settings](https://img.shields.io/badge/tenant%20settings-189%20documented-0078D4)](docs/tenant-settings-guidance.md)
 
-Written up in full on the blog: [awood.tech](https://awood.tech).
+**Manage Microsoft Fabric as infrastructure-as-code.** Workspaces, domains, and all 189 tenant
+settings, declared in Bicep and deployed with `bicep local-deploy`. No portal clicking, no
+imperative REST scripts.
 
-## Layout
+Fabric has no ARM resource provider for these objects. This repo closes that gap with a [Bicep local
+extension](https://github.com/Azure/bicep/blob/main/docs/experimental/local-deploy-dotnet-quickstart.md):
+a .NET process that Bicep spawns on your machine and talks to over the Bicep Extensibility Protocol,
+which then calls the Fabric REST API directly.
 
-- `capacity/` - Fabric F2 capacity via the [AVM module](https://github.com/Azure/bicep-registry-modules/tree/main/avm/res/fabric/capacity)
-- `identity/` - four Entra security groups (one per Fabric workspace role) plus a Key Vault, via the [Microsoft Graph Bicep extension](https://learn.microsoft.com/en-us/graph/templates/bicep/whats-new). Takes the extension's app/service principal object ID as a param rather than creating them, see the note below.
-- `extension/` - the local extension itself (.NET, `Azure.Bicep.Local.Extension`), with `Workspace`, `Domain`, and `TenantSetting` resource handlers
-- `deploy/` - the `.bicep`/`.bicepparam` that declares domains, nested domains, workspaces (assigned to domains), and a tenant setting, all via the extension
+```bicep
+targetScope = 'local'
+extension fabric
+
+resource domain 'Domain' = {
+  displayName: 'dev_domain_fabric'
+  adminGroupIds: [ dataStewardsGroupId ]
+}
+
+resource ws 'Workspace' = {
+  displayName: 'ws-dev-analytics'
+  adminObjectId: myObjectId
+  domainId: domain.id
+}
+
+resource setting 'TenantSetting' = {
+  name: 'PublishToWeb'      // anonymous public report exposure
+  enabled: false            // ...declared off, and stays off
+}
+```
+
+> Written up in full on the blog: **[Bicep Local Extensions for Microsoft Fabric](https://awood.tech/bicep-local-extensions-for-microsoft-fabric/)**
+
+> [!WARNING]
+> `bicep local-deploy` is an **experimental** Bicep feature, and this is a lab-grade extension rather than a
+> supported product. There's no state file, so a rerun isn't idempotent, and the tenant settings baseline
+> changes tenant-wide behaviour. Try it against a dev tenant first and review every setting before pointing
+> it at production.
+
+---
+
+## What's here
+
+| Path | What it does |
+| --- | --- |
+| **`extension/`** | The local extension itself. .NET 10, `Azure.Bicep.Local.Extension`, with `Workspace`, `Domain`, and `TenantSetting` resource handlers |
+| **`deploy/`** | The template declaring domains, nested domains, workspaces (assigned to domains), and tenant settings, all through the extension |
+| **`identity/`** | Four Entra security groups (one per Fabric workspace role) plus a Key Vault, via the [Microsoft Graph Bicep extension](https://learn.microsoft.com/en-us/graph/templates/bicep/whats-new) |
+| **`capacity/`** | Fabric F2 capacity via the [AVM module](https://github.com/Azure/bicep-registry-modules/tree/main/avm/res/fabric/capacity) |
+| **`scripts/`** | `get-tenant-settings.ps1`, which dumps the tenant's live settings as a paste-ready `param tenantSettings = [...]` block, with `-Sanitise` for public output |
+| **`docs/`** | [**Tenant settings guidance**](docs/tenant-settings-guidance.md). What all 189 settings do, a preferred posture for each, and why |
+
+## Why bother
+
+Fabric tenant settings are a genuine governance problem: **189 switches, 121 of them scopable to
+security groups, defaulting to convenience over security**, and addressed by technical names the
+portal never shows you. The portal's "Create workspaces" is the API's `CreateAppWorkspaces`.
+
+Microsoft's [Well-Architected guidance](https://learn.microsoft.com/en-us/azure/well-architected/microsoft-fabric/security)
+recommends tracking tenant settings through the admin APIs and comparing them against a baseline to
+detect drift. That's exactly what this gives you: the baseline is a Bicep file, and drift is a diff.
+
+## Versioning
+
+[SemVer](https://semver.org/spec/v2.0.0.html), with changes recorded in [CHANGELOG.md](CHANGELOG.md)
+per [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pre-1.0, so breaking changes can land
+in a minor bump, and the changelog flags them.
+
+The version is declared once, as `<Version>` in `extension/FabricLocalExtension.csproj`, and read off
+the assembly at startup rather than repeated as a literal. Cutting a release means bumping that,
+moving the `Unreleased` changelog entries under the new heading, and tagging `vMAJOR.MINOR.PATCH` to
+match.
 
 ## Architecture
 
-Three deployment surfaces (ARM, Entra, the local extension process) feeding into one Fabric tenant, plus the one workaround (Entra ID) that doesn't go through Bicep at all:
+Three deployment surfaces (ARM, Entra, the local extension process) feeding into one Fabric tenant, plus the one step (the app registration) that doesn't go through Bicep at all:
 
 ```mermaid
 flowchart TD
@@ -22,7 +88,7 @@ flowchart TD
     end
 
     subgraph entra["Entra ID"]
-        cli["az ad app create<br/>az ad sp create<br/>(workaround, not Bicep)"] --> sp["App registration +<br/>Service Principal"]
+        cli["az ad app create<br/>az ad sp create<br/>(az CLI, not Bicep)"] --> sp["App registration +<br/>Service Principal"]
         sp --> id["identity/main.bicep"]
         id --> groups["4 RBAC groups +<br/>Key Vault"]
     end
@@ -51,25 +117,13 @@ flowchart TD
 
 The double arrows are the whole point of this repo: `bicep local-deploy` doesn't hand `Domain`/`Workspace`/`TenantSetting` to Azure Resource Manager at all. It spawns `bicep-ext-fabric` as a real process on whatever machine ran the command, talks to it over the Bicep Extensibility Protocol, and that process makes the actual HTTPS calls to `api.fabric.microsoft.com` itself. Every other box in this diagram is a normal ARM or Graph resource; these three aren't, which is the gap this whole lab exists to close.
 
-## A known Graph extension limitation (fixed upstream as of the last check)
-
-**Update:** re-tested this immediately before publishing, against the same Bicep CLI and extension versions below, and it's fixed, `appId`/`id` are readable again, no workaround needed. Leaving this section as-is since the workaround is still what `identity/main.bicep` actually does today (re-plumbing it back to pure Bicep hasn't been done yet), but if you're starting fresh, try creating `fabricExtApp`/`fabricExtSp` directly in Bicep first, it might just work now.
-
-The Microsoft Graph Bicep extension's ARM-side handler for `Microsoft.Graph/applications` used to not expose `appId` or `id` back out at all, not as a cross-resource reference, not even as a plain output on the same resource:
-
-```
-The language expression property 'appId' doesn't exist,
-available properties are 'uniqueName, displayName, owners'.
-```
-
-That rules out creating the app registration and service principal via Bicep if you need their IDs for anything downstream, which you always do. The workaround used here: create them with plain `az ad app create` / `az ad sp create`, and pass the resulting object IDs into `identity/main.bicep` as parameters (`spObjectId`) instead. Everything else, the four RBAC groups, the Key Vault, the role assignment, stays declarative.
-
 ## Running it
 
 Requires .NET 10 SDK and Bicep CLI 0.44.1+.
 
 ```bash
-# One-time: app registration + service principal (see "A known Graph extension limitation" above)
+# One-time: app registration + service principal. Created here rather than in identity/main.bicep,
+# which takes the resulting object ID as its spObjectId param. Everything else stays declarative.
 az ad app create --display-name "bicep-fabric-local-ext-lab"
 az ad sp create --id <appId-from-above>
 az ad app credential reset --id <appId-from-above> --display-name "bicep-local-deploy-lab"
@@ -92,6 +146,77 @@ bicep local-deploy main.bicepparam
 
 The service principal needs to be allow-listed against several Fabric tenant settings first: "Service principals can create workspaces..." and "Service principals can call Fabric public APIs" for `Workspace`, plus "Service principals can access read-only admin APIs" and "...admin APIs used for updates" for `Domain` and `TenantSetting` (the latter two have to be granted by a human/delegated token first, a service principal can't grant itself admin API access). See the blog post for the full setup, including gotchas around capacity-level Contributor permissions, a stale security group that silently blocked admin API access, and a few Bicep language quirks (self-referencing resource loops, a ternary over resource-array indices that doesn't behave the way the docs say it should, and the `.?` safe-dereference operator).
 
+### Managing tenant settings
+
+`deploy/main.bicep` takes a `tenantSettings` array, so any number of settings can be declared rather than the single one this started with. Each entry is `{ name, enabled, enabledSecurityGroups?, excludedSecurityGroups?, delegateToWorkspace? }`.
+
+Two things make this fiddlier than it looks:
+
+**The name is the API's technical name, not the portal's display title**, and they don't match. The portal's "Service principals can use Fabric APIs" is `ServicePrincipalAccessGlobalAPIs`. Guessing doesn't work. Dump the live list instead:
+
+```powershell
+cd scripts
+./get-tenant-settings.ps1 -Filter '*ServicePrincipal*'          # browse
+./get-tenant-settings.ps1 -AsBicepParam -EnabledOnly            # emit a paste-ready param block
+```
+
+That reads `GET /v1/admin/tenantsettings` as whoever's logged into `az login`, so run it as a Fabric Administrator. A scoped-down identity quietly returns a shorter list rather than failing.
+
+For what each setting actually does and a defensible default for it, see
+[**docs/tenant-settings-guidance.md**](docs/tenant-settings-guidance.md), covering all 189 settings with a
+preferred posture and the reasoning, grounded in the Well-Architected security guidance and the
+Microsoft cloud security benchmark baseline.
+
+`deploy/tenant-settings.baseline.bicepparam` is a checked-in **recommended starting baseline**, aligned to the guidance above rather than capturing one tenant's current state. Regenerate it with:
+
+```powershell
+./get-tenant-settings.ps1 -AsBicepParam -Sanitise -Baseline ./baseline.json
+```
+
+`scripts/baseline.json` holds the posture for every setting, so the guidance is machine-readable and reviewable in a diff rather than living only in prose. Of the 189 settings it asserts 181, leaves 3 commented out as `DECIDE` where the answer needs information only you have, and deliberately excludes the 5 Advanced networking ones. Group-scoped settings, and the few that need a value such as the outage notification group or help links, carry `<placeholder>` values so the deploy fails until you fill them in, which is preferable to silently enabling something tenant-wide.
+
+If a setting appears in the tenant with no posture in the map, the script warns rather than guessing. That's the drift signal worth acting on, since it means a new switch nobody has decided on yet.
+
+For a local working copy with real group IDs and current values, regenerate without `-Sanitise` or `-Baseline` into `main.local.bicepparam`, which is gitignored.
+
+### Catching new settings automatically
+
+Microsoft adds tenant settings continuously, so a baseline is only accurate on the day it's written. `.github/workflows/check-tenant-settings.yml` runs weekly (Mondays, 08:00 UTC) and on demand:
+
+1. Reads the live tenant through the read-only admin API.
+2. Compares it against `scripts/baseline.json`.
+3. Regenerates `deploy/tenant-settings.baseline.bicepparam`.
+4. Opens a PR if anything moved, with a summary table of the new settings, which group they're in, and whether they can be scoped to security groups. It never shows the tenant's own values, since the PR is public.
+
+**It never assigns a posture to a new setting.** Posture is a judgement call, so new settings land in the generated file as commented-out `DECIDE` entries, which are inert on deploy. The PR is a prompt to classify them in `baseline.json` and write them up in the guidance, not something to merge blind.
+
+Run the same check locally with `./scripts/check-tenant-settings-drift.ps1`. It exits 0 when clean and 1 when something changed.
+
+#### One-time setup
+
+The workflow authenticates with OIDC federation, so no client secret is stored. Against the app registration this repo already uses:
+
+```bash
+# Federated credential for scheduled runs on the default branch
+az ad app federated-credential create --id <appId> --parameters '{
+  "name": "github-tenant-settings-check",
+  "issuer": "https://token.actions.githubusercontent.com",
+  "subject": "repo:awood-ops/bicep-fabric-extension:ref:refs/heads/main",
+  "audiences": ["api://AzureADTokenExchange"]
+}'
+
+gh variable set FABRIC_READER_CLIENT_ID --body "<appId>"
+gh variable set FABRIC_TENANT_ID --body "<tenantId>"
+```
+
+The service principal needs read-only admin API access, so it must sit in the group allow-listed against `AllowServicePrincipalsUseReadAdminAPIs`. It does **not** need write access, since the workflow only reads.
+
+A scoped-down identity returns a *shorter list* rather than an error, which would read as Microsoft having retired dozens of settings. The script guards against that by failing outright if fewer than 50 settings come back.
+
+**The optional properties aren't valid on every setting.** `enabledSecurityGroups`/`excludedSecurityGroups` only apply where `canSpecifySecurityGroups` is true, and `delegateToWorkspace` only where the setting is delegatable; the update endpoint rejects them elsewhere. The extension builds its request body as a dictionary and omits anything left unset, so *omit the key entirely* rather than passing an empty array or `false`, because those are real values and get sent. `-AsBicepParam` already emits only the properties each setting supports.
+
+Failures now surface the API's response body rather than a bare status code, since a 400 here almost always names the property it objected to.
+
 ### Running as yourself instead of the service principal
 
 For local iteration, `extension/FabricAuth.cs` falls back to `AzureCliCredential` (from `Azure.Identity`) whenever `FABRIC_CLIENT_ID`/`FABRIC_CLIENT_SECRET`/`FABRIC_TENANT_ID` aren't set, reusing whatever's already logged in via `az login`. Skip the `$env:FABRIC_*` block above and just make sure you're logged in:
@@ -107,3 +232,7 @@ This runs as your own identity rather than the SP, so none of the tenant-setting
 If you run this way with `adminObjectId` set to your own object ID (the natural setup, granting yourself workspace admin), the workspace creates fine but the explicit admin-role grant used to 409 since you're already Admin from creating it, and that exception aborted before domain assignment ever ran. Fixed in `WorkspaceHandler.cs`: a 409 on that specific call is now treated as already-satisfied rather than a failure. Tested end to end via this exact path before this note was written.
 
 `bicep local-deploy` has no state file, so retrying a failed or partial deployment can create duplicate domains/workspaces rather than being idempotent. Fabric domains do reject a duplicate display name outright (`409 Conflict`); workspaces don't, so check what already exists before rerunning after a partial failure.
+
+## Licence
+
+[MIT](LICENSE)
