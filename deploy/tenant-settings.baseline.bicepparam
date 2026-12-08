@@ -53,7 +53,7 @@ param tenantSettings = [
     name: 'AdminDataExploreViewPermission'
     enabled: true
   }
-  // Enable sending Operations Agents observability data to Agent 365 (preview)
+  // Enable sending observability data from Fabric agents to Agent 365 (preview)
   {
     name: 'AllowA365Observability'
     enabled: false
@@ -232,12 +232,6 @@ param tenantSettings = [
     enabled: false
     delegateToCapacity: false
   }
-  // Users can create dbt job items (preview)
-  {
-    name: 'ArtifactDBTItemTenantSwitch'
-    enabled: false
-    delegateToCapacity: false
-  }
   // Users can create deployment plan (preview) items
   {
     name: 'ArtifactDeploymentPlanPreview'
@@ -368,11 +362,6 @@ param tenantSettings = [
         type: 'Url'
       }
     ]
-  }
-  // Allow cross-tenant customer-managed keys
-  {
-    name: 'CMKForWorkspace_CrossTenantValidationBypass'
-    enabled: false
   }
   // Fabric item recovery
   {
@@ -784,7 +773,7 @@ param tenantSettings = [
     name: 'FabricThirdPartyWorkloads'
     enabled: false
   }
-  // Force embedded-only hosting for static-hosted Fabric Apps (preview)
+  // Require authorized embedding for Fabric apps (preview)
   {
     name: 'ForceEmbeddedOnlyForStaticHostedFabricApps'
     enabled: false
@@ -900,7 +889,7 @@ param tenantSettings = [
       }
     ]
   }
-  // Fabric data agents can send operational metadata for observability in Microsoft Foundry
+  // Fabric data agents can send operational metadata for observability in Application Insights
   {
     name: 'MicrosoftFoundryTelemetry'
     enabled: false
