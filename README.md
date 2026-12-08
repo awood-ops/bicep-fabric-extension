@@ -249,6 +249,8 @@ gh api -X PUT repos/{owner}/{repo}/actions/permissions/workflow -f default_workf
 
 Then run it once by hand with `gh workflow run check-tenant-settings.yml` and check both jobs go green.
 
+Running it from Azure DevOps instead? See [`docs/azure-devops.md`](docs/azure-devops.md) for the Azure Pipelines equivalent of each step.
+
 A scoped-down identity returns a *shorter list* rather than an error, which would read as Microsoft having retired dozens of settings. The script guards against that by failing outright if fewer than 50 settings come back.
 
 **The optional properties aren't valid on every setting.** `enabledSecurityGroups`/`excludedSecurityGroups` only apply where `canSpecifySecurityGroups` is true, and `delegateToWorkspace` only where the setting is delegatable; the update endpoint rejects them elsewhere. The extension builds its request body as a dictionary and omits anything left unset, so *omit the key entirely* rather than passing an empty array or `false`, because those are real values and get sent. `-AsBicepParam` already emits only the properties each setting supports.

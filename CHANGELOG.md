@@ -101,6 +101,8 @@ and read back off the assembly at startup. Tags are `vMAJOR.MINOR.PATCH` and mat
   that a deploy replaces `enabledSecurityGroups`, so `AllowServicePrincipalsUseReadAdminAPIs` must list
   the drift check's group or the deploy removes its access. Same warning as a comment in
   `deploy/main.bicepparam`.
+- `docs/azure-devops.md`: notes and an Azure Pipelines YAML for running the drift check from Azure
+  DevOps, mapping each GitHub safeguard to its Azure DevOps equivalent. Not yet run end to end.
 
 ### Breaking
 
