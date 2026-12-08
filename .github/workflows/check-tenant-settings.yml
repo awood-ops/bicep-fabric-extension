@@ -5,21 +5,34 @@ on:
     - cron: '0 8 * * 1'   # Every Monday at 08:00 UTC
   workflow_dispatch:        # Allow manual trigger
 
-# Nothing by default; the job asks for only what it needs.
+# Nothing by default; each job asks for only what it needs.
 permissions: {}
 
+# One run at a time, so two runs never race to update the same drift branch.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
 jobs:
-  check-tenant-settings:
+  # Talks to the tenant. Can read the repo and get an Entra token, but cannot write anything to GitHub,
+  # so the third-party login action never sees a token with write access.
+  check:
     name: Check for new or changed tenant settings
     runs-on: ubuntu-latest
+    # The Entra federated credential trusts this environment only, and the environment only deploys from
+    # main, so a workflow on any other branch cannot sign in to the tenant.
+    environment: fabric-drift
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read          # checkout
       id-token: write         # OIDC federation to Entra, so no client secret is stored
+    outputs:
+      exit_code: ${{ steps.check.outputs.exit_code }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Azure login
         uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
@@ -45,25 +58,77 @@ jobs:
             echo "Drift check did not produce a summary. Check the step logs, most likely an auth failure." >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      # drift-summary.md is gitignored, so it can stay in place as the PR body without being
-      # committed alongside the regenerated baseline.
-      - name: Create pull request
+      # The regenerated files travel to the next job as a patch, with drift-summary.md (gitignored) as the PR body.
+      - name: Package changes
         if: steps.check.outputs.exit_code == '1'
-        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        run: |
+          git add -A
+          git diff --cached --binary > drift.patch
+          mkdir drift && mv drift.patch drift-summary.md drift/
+
+      - name: Upload changes
+        if: steps.check.outputs.exit_code == '1'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          branch: chore/tenant-settings-drift
-          delete-branch: true
-          title: 'chore: Fabric tenant settings drift'
-          body-path: drift-summary.md
-          commit-message: 'chore: regenerate tenant settings baseline'
-          labels: fabric,tenant-settings
+          name: drift
+          path: drift/
+          retention-days: 7
 
       # A non-zero exit that isn't the expected "drift found" signal means the check itself broke,
       # most often an expired federated credential or an identity that lost admin API access. Fail
       # loudly rather than reporting a clean week.
       - name: Fail on unexpected error
         if: steps.check.outputs.exit_code != '0' && steps.check.outputs.exit_code != '1'
+        env:
+          EXIT_CODE: ${{ steps.check.outputs.exit_code }}
         run: |
-          echo "Drift check exited with ${{ steps.check.outputs.exit_code }}, which is neither clean (0) nor drift (1)."
+          echo "Drift check exited with '${EXIT_CODE}', which is neither clean (0) nor drift (1)."
           exit 1
+
+  # Writes to GitHub. Never touches the tenant, and runs only first-party code (GitHub's own actions and
+  # the preinstalled gh CLI), so the write token is never handed to a third-party action.
+  propose:
+    name: Open or update the drift pull request
+    needs: check
+    if: needs.check.outputs.exit_code == '1'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write         # push the drift branch
+      pull-requests: write    # open or update the drift PR
+    env:
+      BRANCH: chore/tenant-settings-drift
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download changes
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: drift
+          path: ${{ runner.temp }}/drift
+
+      - name: Commit to the drift branch
+        env:
+          DRIFT: ${{ runner.temp }}/drift
+        run: |
+          git switch -c "$BRANCH"
+          git apply --index "$DRIFT/drift.patch"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m 'chore: regenerate tenant settings baseline'
+          gh auth setup-git
+          git push --force origin "$BRANCH"
+
+      - name: Open or update the pull request
+        env:
+          DRIFT: ${{ runner.temp }}/drift
+        run: |
+          if [ -n "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
+            gh pr edit "$BRANCH" --body-file "$DRIFT/drift-summary.md"
+          else
+            gh pr create --head "$BRANCH" --base main --title 'chore: Fabric tenant settings drift' \
+              --body-file "$DRIFT/drift-summary.md" --label fabric --label tenant-settings
+          fi

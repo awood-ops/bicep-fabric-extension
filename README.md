@@ -194,22 +194,60 @@ Run the same check locally with `./scripts/check-tenant-settings-drift.ps1`. It 
 
 #### One-time setup
 
-The workflow authenticates with OIDC federation, so no client secret is stored. Against the app registration this repo already uses:
+The workflow authenticates with OIDC federation, so no client secret is stored anywhere. It runs as two jobs so that no single job holds both credentials: `check` can sign in to the tenant but has a read-only GitHub token, and `propose` can push the drift branch and open the PR but never talks to the tenant and runs only GitHub's own actions and the `gh` CLI.
+
+**1. A dedicated, read-only identity.** No API permissions, no secret. The admin APIs reject a service principal that has admin-consent permissions for Power BI or Fabric, so leave **API permissions** empty.
 
 ```bash
-# Federated credential for scheduled runs on the default branch
-az ad app federated-credential create --id <appId> --parameters '{
-  "name": "github-tenant-settings-check",
-  "issuer": "https://token.actions.githubusercontent.com",
-  "subject": "repo:awood-ops/bicep-fabric-extension:ref:refs/heads/main",
-  "audiences": ["api://AzureADTokenExchange"]
-}'
+appId=$(az ad app create --display-name fabric-tenant-settings-reader --sign-in-audience AzureADMyOrg --query appId -o tsv)
+spId=$(az ad sp create --id "$appId" --query id -o tsv)
 
-gh variable set FABRIC_READER_CLIENT_ID --body "<appId>"
-gh variable set FABRIC_TENANT_ID --body "<tenantId>"
+groupId=$(az ad group create --display-name "Fabric Read Admin API SPs" --mail-nickname fabric-read-admin-api-sps --query id -o tsv)
+az ad group member add --group "$groupId" --member-id "$spId"
 ```
 
-The service principal needs read-only admin API access, so it must sit in the group allow-listed against `AllowServicePrincipalsUseReadAdminAPIs`. It does **not** need write access, since the workflow only reads.
+**2. Allow that group, and only that group, to use the read-only admin APIs.** In the Fabric admin portal: **Tenant settings > Admin API settings > Service principals can access read-only admin APIs**, enabled for *Specific security groups*. Or with the API, as a Fabric administrator (this replaces the setting's group list, so include any groups already on it):
+
+```bash
+az rest --method post --resource https://api.fabric.microsoft.com \
+  --url https://api.fabric.microsoft.com/v1/admin/tenantsettings/AllowServicePrincipalsUseReadAdminAPIs/update \
+  --body "{\"enabled\": true, \"enabledSecurityGroups\": [{\"graphId\": \"$groupId\", \"name\": \"Fabric Read Admin API SPs\"}]}"
+```
+
+It does **not** need *Service principals can access admin APIs used for updates*, since the workflow only reads.
+
+**3. A GitHub environment that only `main` can use.** The federated credential trusts this environment rather than a branch, so a workflow on any other branch can't get a tenant token.
+
+```bash
+gh api -X PUT repos/{owner}/{repo}/environments/fabric-drift --input - <<'EOF'
+{"deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
+EOF
+gh api -X POST repos/{owner}/{repo}/environments/fabric-drift/deployment-branch-policies -f name=main -f type=branch
+```
+
+**4. The federated credential.** GitHub now issues OIDC tokens whose subject includes the owner's and repository's numeric IDs (`repo:<owner>@<ownerId>/<repo>@<repoId>:...`), not just their names, and Entra compares the subject exactly. A credential written with the plain `repo:<owner>/<repo>:...` form fails with `AADSTS700213: No matching federated identity record found`, and that error message shows the exact subject GitHub sent. Look the IDs up first:
+
+```bash
+ownerId=$(gh api repos/{owner}/{repo} --jq .owner.id)
+repoId=$(gh api repos/{owner}/{repo} --jq .id)
+
+az ad app federated-credential create --id "$appId" --parameters "{
+  \"name\": \"github-tenant-settings-check\",
+  \"issuer\": \"https://token.actions.githubusercontent.com\",
+  \"subject\": \"repo:<owner>@$ownerId/<repo>@$repoId:environment:fabric-drift\",
+  \"audiences\": [\"api://AzureADTokenExchange\"]
+}"
+```
+
+**5. Repository variables, and permission to open the PR.** Neither ID is a secret with OIDC, so they're variables. The PR step needs **Settings > Actions > General > Allow GitHub Actions to create and approve pull requests**; the repo's default workflow token stays read-only, and only the `propose` job asks for write.
+
+```bash
+gh variable set FABRIC_READER_CLIENT_ID --body "$appId"
+gh variable set FABRIC_TENANT_ID --body "$(az account show --query tenantId -o tsv)"
+gh api -X PUT repos/{owner}/{repo}/actions/permissions/workflow -f default_workflow_permissions=read -F can_approve_pull_request_reviews=true
+```
+
+Then run it once by hand with `gh workflow run check-tenant-settings.yml` and check both jobs go green.
 
 A scoped-down identity returns a *shorter list* rather than an error, which would read as Microsoft having retired dozens of settings. The script guards against that by failing outright if fewer than 50 settings come back.
 
