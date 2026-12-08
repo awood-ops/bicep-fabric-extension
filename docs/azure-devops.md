@@ -80,22 +80,32 @@ jobs:
             if ($code -notin 0, 1) { exit $code }
             exit 0
 
+      # Drift with no file to change (a retired setting still in baseline.json) needs a hand edit,
+      # so warn rather than open an empty PR.
       - pwsh: |
           git add -A
+          git diff --cached --quiet
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "##vso[task.logissue type=warning]Drift found but no generated file changed. Update scripts/baseline.json by hand."
+            Write-Host "##vso[task.setvariable variable=hasChanges;isOutput=true]false"
+            exit 0
+          }
           git diff --cached --binary > drift.patch
           New-Item -ItemType Directory drift | Out-Null
           Move-Item drift.patch, drift-summary.md drift/
+          Write-Host "##vso[task.setvariable variable=hasChanges;isOutput=true]true"
+        name: package
         displayName: Package changes
         condition: eq(variables['drift.exitCode'], '1')
 
       - publish: drift
         artifact: drift
-        condition: eq(variables['drift.exitCode'], '1')
+        condition: eq(variables['package.hasChanges'], 'true')
 
   # Writes to the repo. Never talks to the tenant.
   - job: propose
     dependsOn: check
-    condition: eq(dependencies.check.outputs['drift.exitCode'], '1')
+    condition: eq(dependencies.check.outputs['package.hasChanges'], 'true')
     pool:
       vmImage: ubuntu-latest
     steps:
