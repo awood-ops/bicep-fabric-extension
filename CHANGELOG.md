@@ -97,6 +97,10 @@ and read back off the assembly at startup. Tags are `vMAJOR.MINOR.PATCH` and mat
 - README one-time setup rewritten end to end: a dedicated identity with no API permissions, the
   allow-listed group, the environment, and the immutable-ID OIDC subject GitHub now issues
   (`repo:<owner>@<ownerId>/<repo>@<repoId>:...`), which the old plain-name example didn't match.
+- Guidance (*Applying this*) now covers giving the drift check its own read-only identity, and warns
+  that a deploy replaces `enabledSecurityGroups`, so `AllowServicePrincipalsUseReadAdminAPIs` must list
+  the drift check's group or the deploy removes its access. Same warning as a comment in
+  `deploy/main.bicepparam`.
 
 ### Breaking
 

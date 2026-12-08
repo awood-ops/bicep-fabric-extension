@@ -21,6 +21,8 @@ param tenantSettings = [
   {
     name: 'AllowServicePrincipalsUseReadAdminAPIs'
     enabled: true
+    // Deploying replaces this list. If the weekly drift check runs against this tenant, add its
+    // group here too, or this deploy removes its access (see "Applying this" in the guidance).
     enabledSecurityGroups: [
       {
         graphId: '<spCreatorsGroupId output from identity/main.bicep>'
