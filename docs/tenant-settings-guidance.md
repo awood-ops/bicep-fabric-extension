@@ -409,7 +409,7 @@ Largely functional. Defaults are reasonable; decide on use case.
 
 ## Applying this
 
-Three practical notes.
+Four practical notes.
 
 **Sequence the networking changes.** `BlockAccessFromPublicNetworks` before a working Private Link
 locks everyone out, including the admin making the change. Prove the private path first.
@@ -422,6 +422,20 @@ nearly always better than `On`. The Bicep model in this repo expresses that dire
 189, and that number moves. The Well-Architected guidance is to compare live configuration against a
 baseline and alert on deviation; `scripts/get-tenant-settings.ps1` plus the checked-in
 `deploy/tenant-settings.baseline.bicepparam` is how that works here, with `scripts/baseline.json` holding the posture for each setting so this document's recommendations are machine-readable rather than prose only.
+`.github/workflows/check-tenant-settings.yml` runs that comparison weekly and opens a PR when anything moves.
+
+**Give the drift check its own read-only identity.** Detection should not depend on the identity it
+is watching. The workflow signs in as a dedicated service principal with no API permissions and no
+secret (OIDC federation only), in its own group on `AllowServicePrincipalsUseReadAdminAPIs` and on
+nothing else, so it can read every setting but change none. Reusing the extension's deployment
+identity would hand full admin write to a scheduled job that only needs to read. Setup is in the
+README under *Catching new settings automatically*.
+
+A deploy **replaces** each setting's `enabledSecurityGroups` list rather than adding to it. When you
+deploy `AllowServicePrincipalsUseReadAdminAPIs`, list the drift check's group alongside any others,
+or the deploy silently removes its access and the next weekly run fails on authorisation. That
+failure is loud by design (the workflow treats any exit other than clean or drift as an error), but
+it is easier to avoid than to diagnose.
 
 ## Sources
 

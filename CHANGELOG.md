@@ -84,6 +84,26 @@ and read back off the assembly at startup. Tags are `vMAJOR.MINOR.PATCH` and mat
 - The baseline now asserts 181, leaves 3 as `DECIDE` (`AdminCustomDisclaimer`, which needs your own
   wording, and two settings Learn doesn't document yet), and excludes 5.
 
+### Security
+
+- The tenant settings drift workflow is split into two jobs. `check` signs in to the tenant with a
+  read-only GitHub token; `propose` pushes the drift branch and opens the PR, never talks to the tenant,
+  and runs only GitHub's own actions and the `gh` CLI (replacing `peter-evans/create-pull-request`), so
+  the write token never reaches a third-party action.
+- The Entra federated credential now trusts a `fabric-drift` environment that only `main` can deploy to,
+  rather than the `main` ref, and checkouts no longer persist the GitHub token.
+- Dependabot waits 7 days before proposing a new release, so a compromised one is usually pulled
+  upstream first. The workflow passes `zizmor --pedantic` with no findings.
+- README one-time setup rewritten end to end: a dedicated identity with no API permissions, the
+  allow-listed group, the environment, and the immutable-ID OIDC subject GitHub now issues
+  (`repo:<owner>@<ownerId>/<repo>@<repoId>:...`), which the old plain-name example didn't match.
+- Guidance (*Applying this*) now covers giving the drift check its own read-only identity, and warns
+  that a deploy replaces `enabledSecurityGroups`, so `AllowServicePrincipalsUseReadAdminAPIs` must list
+  the drift check's group or the deploy removes its access. Same warning as a comment in
+  `deploy/main.bicepparam`.
+- `docs/azure-devops.md`: notes and an Azure Pipelines YAML for running the drift check from Azure
+  DevOps, mapping each GitHub safeguard to its Azure DevOps equivalent. Not yet run end to end.
+
 ### Breaking
 
 - `CDSAManagement` (Gen1 dataflows) is now asserted `off`. Deploying the baseline stops existing Gen1
