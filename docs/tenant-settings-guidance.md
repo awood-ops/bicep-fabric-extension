@@ -1,6 +1,6 @@
 # Fabric tenant settings: rationale and preferred posture
 
-A working reference for the 189 tenant settings exposed by `GET /v1/admin/tenantsettings`, with what
+A working reference for the 187 tenant settings exposed by `GET /v1/admin/tenantsettings`, with what
 each one does, a preferred default, and the reasoning behind it.
 
 ## How to read this
@@ -43,7 +43,7 @@ Two structural points worth internalising before changing anything:
 
 ## The risk concentration
 
-Not all 189 matter equally. Roughly:
+Not all 187 matter equally. Roughly:
 
 - **Export and sharing (33 settings)** is where data leaves the tenant. Highest concentration of
   genuine exfiltration risk, and the group most worth going through line by line.
@@ -298,7 +298,6 @@ The controlling question is **data residency**, not whether AI is "safe".
 | `ConfigureArtifactRetentionPeriod` | Fabric item recovery | **On (30 days)** | **Off means item deletion is permanent and immediate.** Microsoft now turns it on with 3 days by default (range 3 to 90); the baseline sets 30 to match workspace retention, giving time to notice a malicious deletion. |
 | `RestrictMyFolderCapacity` | Block reassigning My Workspace off Premium | **On** | Keeps personal workspaces on governed capacity. |
 | `UseDatasetsAcrossWorkspaces` | Reuse semantic models across workspaces | **On** | Still requires Build permission. Supports a single-source-of-truth model. |
-| `AutomaticallyUsePBIR` | Auto-convert reports to PBIR format | **Org choice** | Source-control-friendly format; helps Git workflows. Preview. Not returned by the tenant used for the December 2026 capture, possibly because PBIR became the default; kept until confirmed. |
 
 ---
 
@@ -372,14 +371,13 @@ Largely functional. Defaults are reasonable; decide on use case.
 | `PublishContentPack` | Publish apps org-wide | **On (scoped)** | Restrict who can publish to the entire organisation. |
 | `M365DataSharing` | Share Fabric data with M365 services | **On** | Default when Fabric and Microsoft 365 share a geography. Results are permission-trimmed and RLS/OLS still apply on open. Keep the cross-geo sub-toggle off, as the baseline does. |
 | `WorkspaceCmk` | Customer-managed keys | **Off unless required** | MCSB DP-5: use CMK "if required for regulatory compliance". Real operational burden: lose the key, lose the data. Not free security. |
-| `CMKForWorkspace_CrossTenantValidationBypass` | Allow cross-tenant customer-managed keys | **Off** | Lets a workspace use a key held in another tenant's Key Vault, so a party outside your tenant controls access to your data. Only for a deliberate multi-tenant key design. |
 | `BlockAutoDiscoverAndPackageRefresh` | Block republish / disable package refresh | **Off** | Off by default. Microsoft's guidance prefers shared models that can be republished and refreshed; locking them to the owner adds friction without a security gain. |
 | `WebModelingTenantSwitch` | Edit semantic models in the service | **On** | Default. Editing is limited to users with write permission on the model, and it's audited. Teams that want source-controlled models can use Git integration alongside it. |
 | `EnableReassignDataDomainSwitch` | Admins override workspace domain assignment | **On** | Administrative flexibility, admin-only. |
 | `AllowFreeTrial` | Users can start Fabric trials | **On** | Microsoft's licensing planning: "Generally, don't disable trials. Restricting trials might encourage users to seek workarounds." Disable only with significant cost concerns or a licence approval process. |
 | `EmailSecurityGroupsOnOutage` / `InProductOutageNotification` | Outage notifications | **On** | Free operational awareness. The baseline carries a placeholder mail-enabled security group that fails the deploy until you set a monitored one. |
 | `FabricGAWorkloads` | Users can create Fabric items | **On (scoped)** | The master switch for Fabric item creation. |
-| Preview item types (`OntologyPreview`, `DigitalOperationsPreview`, `ArtifactDBTItemTenantSwitch`, `AppBackendTenant`, `ArtifactMirroredCatalogPreview`, `EventDefinitionTenantSwitch`, `MLModelEndpointsTenantSwitch`, `RTHAnomalyDetectionTenantSwitch`, `ArtifactDatabricksStoragePreview`) | Enable preview workloads | **Off by default** | Enable individually as evaluated. `AppBackendTenant`, `ArtifactMirroredCatalogPreview` and `ArtifactDatabricksStoragePreview` weren't returned by the tenant used for the December 2026 capture; kept here until a retirement is confirmed. Preview terms apply, and preview features change without the usual guarantees. |
+| Preview item types (`OntologyPreview`, `DigitalOperationsPreview`, `EventDefinitionTenantSwitch`, `MLModelEndpointsTenantSwitch`, `RTHAnomalyDetectionTenantSwitch`) | Enable preview workloads | **Off by default** | Enable individually as evaluated. Preview terms apply, and preview features change without the usual guarantees. |
 | `EnableAnonymousDataAccessForFabricApps` | Anonymous data access for Fabric Apps | **Off** | Unauthenticated internet users querying your data. Treat with the same seriousness as Publish to web. |
 | `AllowAnonymousAccessForStaticHostedFabricApps` | Allow public-facing Fabric apps (preview) | **Off** | **On by default.** Lets an app's hosted frontend be served to anyone with the URL, without signing in. Same class of decision as Publish to web: enable for a named group if you genuinely publish public apps. |
 | `EnforceStrictCspForStaticHostedFabricApps` | Strict content security policy for static-hosted Fabric apps (preview) | **On** | Blocks app frontends from loading or calling anything outside Fabric, Power BI and the app's own backend. Can break deployed apps that use external scripts, fonts or WebAssembly, so test with a small group first. |
@@ -414,12 +412,12 @@ Four practical notes.
 **Sequence the networking changes.** `BlockAccessFromPublicNetworks` before a working Private Link
 locks everyone out, including the admin making the change. Prove the private path first.
 
-**Scope before you enable.** For the ~121 settings supporting security groups, `On (scoped)` is
+**Scope before you enable.** For the ~120 settings supporting security groups, `On (scoped)` is
 nearly always better than `On`. The Bicep model in this repo expresses that directly through
 `enabledSecurityGroups`.
 
-**Treat this as drift detection, not a one-off.** New settings appear regularly. This capture found
-189, and that number moves. The Well-Architected guidance is to compare live configuration against a
+**Treat this as drift detection, not a one-off.** New settings appear regularly. The first capture found
+189; a week later 6 were no longer returned, leaving 187. The Well-Architected guidance is to compare live configuration against a
 baseline and alert on deviation; `scripts/get-tenant-settings.ps1` plus the checked-in
 `deploy/tenant-settings.baseline.bicepparam` is how that works here, with `scripts/baseline.json` holding the posture for each setting so this document's recommendations are machine-readable rather than prose only.
 `.github/workflows/check-tenant-settings.yml` runs that comparison weekly and opens a PR when anything moves.

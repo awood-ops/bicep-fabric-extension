@@ -103,6 +103,17 @@ and read back off the assembly at startup. Tags are `vMAJOR.MINOR.PATCH` and mat
   `deploy/main.bicepparam`.
 - `docs/azure-devops.md`: notes and an Azure Pipelines YAML for running the drift check from Azure
   DevOps, mapping each GitHub safeguard to its Azure DevOps equivalent. Not yet run end to end.
+- The drift workflow no longer fails when drift leaves no generated file to change (a retired setting
+  still listed in `scripts/baseline.json`). It skips the PR and raises a warning pointing at
+  `baseline.json` instead. Same change in the Azure DevOps YAML.
+
+### Removed
+
+- `AppBackendTenant`, `ArtifactDatabricksStoragePreview`, `ArtifactDBTItemTenantSwitch`,
+  `ArtifactMirroredCatalogPreview`, `AutomaticallyUsePBIR` and
+  `CMKForWorkspace_CrossTenantValidationBypass`, no longer returned by `GET /v1/admin/tenantsettings`
+  as of 8 December 2026, are gone from `scripts/baseline.json` and the guidance. Counts updated to 187
+  settings (120 group-scopable); the baseline asserts 179, leaves 3 as `DECIDE` and excludes 5.
 
 ### Breaking
 
