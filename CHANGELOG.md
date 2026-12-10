@@ -41,6 +41,10 @@ and read back off the assembly at startup. Tags are `vMAJOR.MINOR.PATCH` and mat
 - `.github/workflows/validate.yml` and Pester tests in `tests/`: builds the extension, compiles the
   template and baseline param file, and checks the posture map, the generator (against a mocked fixture
   tenant), the checked-in param file and the compiled template. No credentials.
+- Security tests and `.github/workflows/security.yml`: posture guardrails for ~30 security-critical
+  settings, no tenant data (GUIDs, emails, tokens) in tracked files, a drift summary that can't leak tenant
+  values, workflow trust-boundary checks (SHA pins, default permissions, Entra tokens only in the main-only
+  environment), zizmor, and a vulnerable-package check. The security jobs also run weekly.
 
 ### Changed
 

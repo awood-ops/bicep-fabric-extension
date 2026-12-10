@@ -22,6 +22,7 @@ jobs:
       BICEP_VERSION: v0.49.2
       BICEP_SHA256: 0ab9de90c2493f206f8281bae74f9ee2d5ed3605548dab1adf41fef185e1f7c5
       PESTER_VERSION: 5.9.2
+      POWERSHELL_YAML_VERSION: 0.4.12
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -58,6 +59,7 @@ jobs:
         shell: pwsh
         run: |
           Install-Module Pester -RequiredVersion $env:PESTER_VERSION -Scope CurrentUser -Force -SkipPublisherCheck
+          Install-Module powershell-yaml -RequiredVersion $env:POWERSHELL_YAML_VERSION -Scope CurrentUser -Force
           Import-Module Pester -RequiredVersion $env:PESTER_VERSION
           $config = New-PesterConfiguration
           $config.Run.Path = 'tests'

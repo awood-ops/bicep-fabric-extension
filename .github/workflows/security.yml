@@ -1,0 +1,64 @@
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '0 6 * * 1'   # weekly, so new advisories surface without a code change
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  workflows:
+    name: Workflow audit (zizmor)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read          # checkout
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Image pinned by digest (zizmor 1.33.1). Offline: no GitHub token is handed to it.
+      - name: zizmor
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" \
+            ghcr.io/zizmorcore/zizmor@sha256:ecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516 \
+            --offline --pedantic /repo/.github/workflows
+
+  dependencies:
+    name: Vulnerable NuGet packages
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read          # checkout
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      # Dependabot raises PRs for advisories it knows about; this fails the build on any known-vulnerable
+      # package, transitive ones included, so a vulnerable dependency can't merge unnoticed.
+      - name: Check for vulnerable packages
+        shell: pwsh
+        run: |
+          dotnet restore extension
+          $report = dotnet list extension package --vulnerable --include-transitive --format json | ConvertFrom-Json
+          $found = foreach ($fw in $report.projects.frameworks) {
+            foreach ($pkg in @($fw.topLevelPackages) + @($fw.transitivePackages) | Where-Object { $_ }) {
+              foreach ($v in $pkg.vulnerabilities) { "$($pkg.id) $($pkg.resolvedVersion): $($v.severity) $($v.advisoryurl)" }
+            }
+          }
+          if ($found) { $found | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
+          Write-Host 'No known-vulnerable packages.'
