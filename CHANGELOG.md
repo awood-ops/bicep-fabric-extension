@@ -31,6 +31,13 @@ and read back off the assembly at startup. Tags are `vMAJOR.MINOR.PATCH` and mat
   automatically; they surface as commented-out `DECIDE` entries for a human to classify. Auth is OIDC
   federated so no secret is stored, and the script refuses to treat an implausibly short response as
   drift, since an under-permissioned identity returns a truncated list rather than an error.
+- `parent` field in `scripts/baseline.json` for settings Fabric only lets you update while another is on
+  (`DependentTenantSettingUpdateBlocked`). `main.bicep` deploys children in a second loop after every
+  other setting, and the generator comments out a child whose parent the baseline leaves off, marked
+  `DEPENDS ON`. Six links confirmed in a live deploy, two inferred.
+- *Dependencies and prerequisites* section in the guidance, plus deployment notes from an end-to-end run:
+  persona groups instead of a group per setting, a no-op first deploy for existing tenants, reading a
+  plan for real changes, admin API propagation and group replacement.
 
 ### Changed
 
@@ -83,6 +90,14 @@ and read back off the assembly at startup. Tags are `vMAJOR.MINOR.PATCH` and mat
   retention articles to its sources.
 - The baseline now asserts 181, leaves 3 as `DECIDE` (`AdminCustomDisclaimer`, which needs your own
   wording, and two settings Learn doesn't document yet), and excludes 5.
+- The three workspace-level networking settings (`ConfigureWorkspaceLevelIPFirewallRules`,
+  `WorkspaceBlockInboundAccess`, `WorkspaceBlockOutboundAccess`) move from excluded to `on`: they only
+  let workspace admins add restrictions. Only Private Link and the public access block stay excluded.
+- `EmailSubscriptionsToExternalUsers`, `AdminApisIncludeExpressions` and
+  `PreppedForCopilotContentDiscovery` are no longer asserted, because their parents are off. The guidance
+  now says the deploy identity needs read-only admin API access as well as write, that
+  `EimInformationProtectionEdit` needs published Purview labels, and that the outage `EmailList` must be
+  a mail-enabled security group.
 
 ### Security
 

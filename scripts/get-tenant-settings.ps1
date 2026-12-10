@@ -158,6 +158,16 @@ function Get-Posture {
     return $p
 }
 
+# The setting Fabric requires to be on before this one can be updated, if any. The API rejects the
+# child with DependentTenantSettingUpdateBlocked while the parent is off, without naming the parent.
+function Get-Parent {
+    param($Setting)
+    if (-not $postures) { return $null }
+    $p = $postures.($Setting.settingName)
+    if ($p -and $p -isnot [string]) { return $p.parent }
+    return $null
+}
+
 $sb = [System.Text.StringBuilder]::new()
 [void]$sb.AppendLine('param tenantSettings = [')
 
@@ -168,15 +178,30 @@ foreach ($s in $settings) {
     # 'decide' entries are emitted commented out: visible as an outstanding decision, but inert on
     # deploy. The current tenant value is shown so there's a starting point for the conversation,
     # unless -Sanitise keeps the tenant's state out of the output.
-    $c = if ($posture -eq 'decide') { '// ' } else { '' }
+    # A child whose parent the baseline doesn't turn on can't be deployed at all, so it's emitted
+    # commented out like a 'decide' entry. With the parent off, Fabric treats the child as off anyway.
+    $parent = Get-Parent -Setting $s
+    $blocked = $false
+    if ($parent -and $posture -ne 'decide') {
+        $parentSetting = @($response.tenantSettings | Where-Object { $_.settingName -eq $parent }) | Select-Object -First 1
+        $parentPosture = if ($parentSetting) { Get-Posture -Setting $parentSetting } else { 'decide' }
+        $blocked = $parentPosture -notin 'on', 'on-scoped'
+    }
+
+    $c = if ($posture -eq 'decide' -or $blocked) { '// ' } else { '' }
 
     [void]$sb.AppendLine("  // $($s.title)")
     if ($posture -eq 'decide') {
         $current = if ($Sanitise) { '' } else { " Currently: $($s.enabled.ToString().ToLowerInvariant())" }
         [void]$sb.AppendLine("  // DECIDE - no default recommended.$current")
     }
+    elseif ($blocked) {
+        [void]$sb.AppendLine("  // DEPENDS ON $parent, which this baseline doesn't turn on. Fabric rejects updates to it until $parent is on.")
+    }
     [void]$sb.AppendLine("  $c{")
     [void]$sb.AppendLine("  $c  name: '$($s.settingName)'")
+    # main.bicep deploys settings with a parent after all the others.
+    if ($parent) { [void]$sb.AppendLine("  $c  parent: '$parent'") }
     $enabledValue = switch ($posture) {
         'on'        { 'true' }
         'on-scoped' { 'true' }
