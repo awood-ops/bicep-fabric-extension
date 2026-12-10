@@ -273,6 +273,26 @@ If you run this way with `adminObjectId` set to your own object ID (the natural 
 
 `bicep local-deploy` has no state file, so retrying a failed or partial deployment can create duplicate domains/workspaces rather than being idempotent. Fabric domains do reject a duplicate display name outright (`409 Conflict`); workspaces don't, so check what already exists before rerunning after a partial failure.
 
+## Tests
+
+`.github/workflows/validate.yml` runs on every PR and push to `main`, with no credentials:
+
+- Builds the extension and compiles `deploy/main.bicep` and the baseline param file against it.
+- Runs the Pester tests in `tests/`:
+  - **`baseline.json`** rules: known postures, parents that exist and aren't nested, only the two
+    tenant-wide networking settings excluded, every setting in the guidance, every parent in its
+    dependency table.
+  - **The generator** against a fixture tenant (`tests/fixtures`) with `az` and the Fabric API mocked:
+    children of an on parent deploy with a `parent` key, children of an off or undecided one are
+    commented out as `DEPENDS ON`, and `-Sanitise` keeps tenant state out.
+  - **The checked-in param file** matches `baseline.json` (so an edit that wasn't regenerated fails),
+    deploys children only after a parent that is on, and contains no group object IDs.
+  - **The compiled template** splits tenant settings into two loops with children depending on the rest,
+    and Bicep's reading of the param file matches the tests' own.
+
+Run them locally with `Invoke-Pester tests`. The compiled-template tests skip unless `BICEP_BUILD_DIR`
+points at the `bicep build` and `bicep build-params` output, as the workflow sets up.
+
 ## Licence
 
 [MIT](LICENSE)

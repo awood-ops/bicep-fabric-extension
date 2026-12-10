@@ -1,0 +1,13 @@
+{
+  "$comment": ["Test fixture: a cut-down posture map exercising every posture and both parent cases."],
+  "ZParentOn": "on",
+  "AChildOfOn": { "posture": "off", "parent": "ZParentOn" },
+  "ParentOff": "off",
+  "ChildOfOff": { "posture": "on", "parent": "ParentOff" },
+  "Undecided": "decide",
+  "ChildOfDecide": { "posture": "on", "parent": "Undecided" },
+  "Scoped": "on-scoped",
+  "ScopedChild": { "posture": "on-scoped", "parent": "Scoped" },
+  "Networking": "excluded",
+  "WithProperty": { "posture": "on", "properties": { "Days": "30" } }
+}

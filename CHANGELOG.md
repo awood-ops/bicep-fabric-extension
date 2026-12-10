@@ -38,6 +38,9 @@ and read back off the assembly at startup. Tags are `vMAJOR.MINOR.PATCH` and mat
 - *Dependencies and prerequisites* section in the guidance, plus deployment notes from an end-to-end run:
   persona groups instead of a group per setting, a no-op first deploy for existing tenants, reading a
   plan for real changes, admin API propagation and group replacement.
+- `.github/workflows/validate.yml` and Pester tests in `tests/`: builds the extension, compiles the
+  template and baseline param file, and checks the posture map, the generator (against a mocked fixture
+  tenant), the checked-in param file and the compiled template. No credentials.
 
 ### Changed
 
