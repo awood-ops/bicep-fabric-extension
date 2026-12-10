@@ -8,9 +8,12 @@
 //     the value yourself.
 //   - Settings with enabledSecurityGroups carry <placeholder> values on purpose. Fill them in or
 //     the deploy fails, which is preferable to silently enabling something tenant-wide.
-//   - The five Advanced networking settings are deliberately absent. Private Link is the most
-//     disruptive change in Fabric and needs its own sequenced rollout, not a line in a bulk apply.
-//     See "What stops working under Private Link" in the guidance.
+//   - Entries marked DEPENDS ON are commented out because their parent setting is off, and Fabric
+//     rejects any update to a child while its parent is off. Entries with a parent key deploy after
+//     the rest. See "Dependencies and prerequisites" in the guidance.
+//   - The two tenant-wide networking settings (Private Link, public access block) are deliberately
+//     absent. Private Link is the most disruptive change in Fabric and needs its own sequenced
+//     rollout, not a line in a bulk apply. See "What stops working under Private Link" in the guidance.
 //   - Postures are a defensible default for a governed tenant holding non-public data, not a
 //     verdict. Review against your own risk tolerance before applying.
 using 'main.bicep'
@@ -31,10 +34,12 @@ param tenantSettings = [
     enabled: false
   }
   // Enhance admin APIs responses with DAX and mashup expressions
-  {
-    name: 'AdminApisIncludeExpressions'
-    enabled: false
-  }
+  // DEPENDS ON AdminApisIncludeDetailedMetadata, which this baseline doesn't turn on. Fabric rejects updates to it until AdminApisIncludeDetailedMetadata is on.
+  // {
+  //   name: 'AdminApisIncludeExpressions'
+  //   parent: 'AdminApisIncludeDetailedMetadata'
+  //   enabled: false
+  // }
   // Show a custom message before publishing reports
   // DECIDE - no default recommended.
   // {
@@ -322,6 +327,7 @@ param tenantSettings = [
   // Restrict content with protected labels from being shared via link with everyone in your organization
   {
     name: 'BlockProtectedLabelSharingToEntireOrg'
+    parent: 'EimInformationProtectionEdit'
     enabled: true
   }
   // Block ResourceKey Authentication
@@ -398,6 +404,11 @@ param tenantSettings = [
         type: 'Integer'
       }
     ]
+  }
+  // Configure workspace-level IP firewall rules and trusted resource instances 
+  {
+    name: 'ConfigureWorkspaceLevelIPFirewallRules'
+    enabled: true
   }
   // Capacities can be designated as Fabric Copilot capacities
   {
@@ -491,16 +502,19 @@ param tenantSettings = [
   // Apply sensitivity labels from data sources to their data in Power BI
   {
     name: 'EimInformationProtectionDataSourceInheritanceSetting'
+    parent: 'EimInformationProtectionEdit'
     enabled: true
   }
   // Domain admins can set default sensitivity labels for their domains (preview)
   {
     name: 'EimInformationProtectionDefaultLabelDomainSetting'
+    parent: 'EimInformationProtectionEdit'
     enabled: false
   }
   // Automatically apply sensitivity labels to downstream content
   {
     name: 'EimInformationProtectionDownstreamInheritanceSetting'
+    parent: 'EimInformationProtectionEdit'
     enabled: true
   }
   // Allow users to apply sensitivity labels for content
@@ -511,6 +525,7 @@ param tenantSettings = [
   // Allow workspace admins to override automatically applied sensitivity labels
   {
     name: 'EimInformationProtectionWorkspaceAdminsOverrideAutomaticLabelsSetting'
+    parent: 'EimInformationProtectionEdit'
     enabled: false
   }
   // Guest users can browse and access Fabric content
@@ -536,10 +551,12 @@ param tenantSettings = [
     enabled: false
   }
   // Users can send email subscriptions to external users
-  {
-    name: 'EmailSubscriptionsToExternalUsers'
-    enabled: false
-  }
+  // DEPENDS ON EmailSubscriptionsToB2BUsers, which this baseline doesn't turn on. Fabric rejects updates to it until EmailSubscriptionsToB2BUsers is on.
+  // {
+  //   name: 'EmailSubscriptionsToExternalUsers'
+  //   parent: 'EmailSubscriptionsToB2BUsers'
+  //   enabled: false
+  // }
   // Users can set up email subscriptions
   {
     name: 'EmailSubscriptionTenant'
@@ -980,12 +997,14 @@ param tenantSettings = [
     enabled: false
   }
   // Only show approved items in the standalone Copilot in Power BI experience (preview)
-  {
-    name: 'PreppedForCopilotContentDiscovery'
-    enabled: true
-    delegateToWorkspace: false
-    delegateToDomain: false
-  }
+  // DEPENDS ON ImmersiveTenantAdminSwitch, which this baseline doesn't turn on. Fabric rejects updates to it until ImmersiveTenantAdminSwitch is on.
+  // {
+  //   name: 'PreppedForCopilotContentDiscovery'
+  //   parent: 'ImmersiveTenantAdminSwitch'
+  //   enabled: true
+  //   delegateToWorkspace: false
+  //   delegateToDomain: false
+  // }
   // Print dashboards and reports
   {
     name: 'Printing'
@@ -1189,6 +1208,16 @@ param tenantSettings = [
   // Users can edit semantic models in the Power BI service
   {
     name: 'WebModelingTenantSwitch'
+    enabled: true
+  }
+  // Configure workspace-level inbound network rules
+  {
+    name: 'WorkspaceBlockInboundAccess'
+    enabled: true
+  }
+  // Configure workspace-level outbound network rules
+  {
+    name: 'WorkspaceBlockOutboundAccess'
     enabled: true
   }
   // Apply customer-managed keys

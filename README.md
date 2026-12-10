@@ -173,7 +173,7 @@ Microsoft cloud security benchmark baseline.
 ./get-tenant-settings.ps1 -AsBicepParam -Sanitise -Baseline ./baseline.json
 ```
 
-`scripts/baseline.json` holds the posture for every setting, so the guidance is machine-readable and reviewable in a diff rather than living only in prose. Of the 187 settings it asserts 179, leaves 3 commented out as `DECIDE` where the answer needs information only you have, and deliberately excludes the 5 Advanced networking ones. Group-scoped settings, and the few that need a value such as the outage notification group or help links, carry `<placeholder>` values so the deploy fails until you fill them in, which is preferable to silently enabling something tenant-wide.
+`scripts/baseline.json` holds the posture for every setting, so the guidance is machine-readable and reviewable in a diff rather than living only in prose. Of the 187 settings it asserts 179, leaves 3 commented out as `DECIDE` where the answer needs information only you have, leaves 3 commented out as `DEPENDS ON` because their parent setting is off (Fabric rejects updates to them until it's on), and deliberately excludes the 2 tenant-wide networking ones (Private Link and the public access block). Group-scoped settings, and the few that need a value such as the outage notification group or help links, carry `<placeholder>` values so the deploy fails until you fill them in, which is preferable to silently enabling something tenant-wide.
 
 If a setting appears in the tenant with no posture in the map, the script warns rather than guessing. That's the drift signal worth acting on, since it means a new switch nobody has decided on yet.
 
@@ -272,6 +272,48 @@ This runs as your own identity rather than the SP, so none of the tenant-setting
 If you run this way with `adminObjectId` set to your own object ID (the natural setup, granting yourself workspace admin), the workspace creates fine but the explicit admin-role grant used to 409 since you're already Admin from creating it, and that exception aborted before domain assignment ever ran. Fixed in `WorkspaceHandler.cs`: a 409 on that specific call is now treated as already-satisfied rather than a failure. Tested end to end via this exact path before this note was written.
 
 `bicep local-deploy` has no state file, so retrying a failed or partial deployment can create duplicate domains/workspaces rather than being idempotent. Fabric domains do reject a duplicate display name outright (`409 Conflict`); workspaces don't, so check what already exists before rerunning after a partial failure.
+
+## Tests
+
+`.github/workflows/validate.yml` runs on every PR and push to `main`, with no credentials:
+
+- Builds the extension and compiles `deploy/main.bicep` and the baseline param file against it.
+- Runs the Pester tests in `tests/`:
+  - **`baseline.json`** rules: known postures, parents that exist and aren't nested, only the two
+    tenant-wide networking settings excluded, every setting in the guidance, every parent in its
+    dependency table.
+  - **The generator** against a fixture tenant (`tests/fixtures`) with `az` and the Fabric API mocked:
+    children of an on parent deploy with a `parent` key, children of an off or undecided one are
+    commented out as `DEPENDS ON`, and `-Sanitise` keeps tenant state out.
+  - **The checked-in param file** matches `baseline.json` (so an edit that wasn't regenerated fails),
+    deploys children only after a parent that is on, and contains no group object IDs.
+  - **The compiled template** splits tenant settings into two loops with children depending on the rest,
+    and Bicep's reading of the param file matches the tests' own.
+
+### Security tests
+
+`tests/Security.Tests.ps1` runs with the rest, and `.github/workflows/security.yml` adds jobs that also run
+weekly, so a new advisory fails the build without a code change:
+
+- **Posture guardrails.** About 30 settings whose loosening is a security decision (`PublishToWeb`, guest
+  and external sharing, anonymous app access, custom visual export, the admin APIs and so on) are pinned in
+  the test as well as in `baseline.json`. Turning one on, or making an admin API setting tenant-wide, fails
+  until the test is changed too, so the PR shows it as a deliberate decision. Also: every deployed on-scoped
+  setting has a group, and nothing is delegated to workspace, capacity or domain admins.
+- **No tenant data in the repo.** Every tracked file is checked for GUIDs (apart from built-in role IDs and
+  placeholders), email addresses outside example domains, JWTs, private keys and client secrets.
+- **The drift PR can't leak.** The drift check runs against a mocked tenant whose new setting is on, scoped
+  to a named group, delegated and carries a property value; none of that may reach the PR summary or the
+  regenerated param file, and the new setting must land as `DECIDE`. A truncated settings list must fail
+  rather than propose removals.
+- **Workflow trust boundaries.** Every workflow grants nothing by default, pins actions to a full SHA, never
+  persists the checkout token and never uses `pull_request_target`. Only a job in the main-only
+  `fabric-drift` environment may request an Entra token, and never alongside repository write access.
+- **zizmor** `--pedantic` over the workflows (image pinned by digest, offline).
+- **Vulnerable NuGet packages**, transitive ones included, fail the build.
+
+Run them locally with `Invoke-Pester tests` (needs the `powershell-yaml` module). The compiled-template tests skip unless `BICEP_BUILD_DIR`
+points at the `bicep build` and `bicep build-params` output, as the workflow sets up.
 
 ## Licence
 

@@ -23,7 +23,7 @@ param workspaces array = []
 
 @description('''
 Tenant settings to manage declaratively. Each entry:
-{ name, enabled, enabledSecurityGroups?, excludedSecurityGroups?, delegateToWorkspace? }.
+{ name, parent?, enabled, enabledSecurityGroups?, excludedSecurityGroups?, delegateToWorkspace? }.
 
 name is the setting's technical name exactly as returned by GET /v1/admin/tenantsettings for this
 tenant - look these up rather than guessing, the portal's display titles are not the API names.
@@ -33,6 +33,10 @@ The security-group arrays and delegateToWorkspace are only valid on settings tha
 them (canSpecifySecurityGroups / delegatable in the GET response). Omit the key entirely rather than
 passing an empty array or false where it doesn't apply - the extension leaves unset properties out of
 the update payload, and the API rejects them on settings that don't accept them.
+
+parent names the setting Fabric requires to be on before this one can be updated (it otherwise fails
+with DependentTenantSettingUpdateBlocked). Entries with a parent deploy after all the others. Leave a
+child out entirely while its parent is off: the API rejects any update to it, even setting it off.
 ''')
 param tenantSettings array = []
 
@@ -87,7 +91,10 @@ resource ws 'Workspace' = [for w in workspaces: {
 // load-bearing rather than cosmetic - the handler omits null properties from the update payload,
 // which is what keeps a non-delegatable or non-group-scopable setting from being sent a property
 // the API will reject.
-resource tenantSetting 'TenantSetting' = [for ts in tenantSettings: {
+//
+// Settings with a parent go in a second loop that waits for the first, because Fabric blocks an update
+// to a child while its parent is off. One level is enough: no confirmed parent is itself a child.
+resource tenantSetting 'TenantSetting' = [for ts in filter(tenantSettings, t => empty(t.?parent ?? '')): {
   name: ts.name
   enabled: ts.enabled
   enabledSecurityGroups: ts.?enabledSecurityGroups
@@ -96,6 +103,20 @@ resource tenantSetting 'TenantSetting' = [for ts in tenantSettings: {
   delegateToCapacity: ts.?delegateToCapacity
   delegateToDomain: ts.?delegateToDomain
   properties: ts.?properties
+}]
+
+resource dependentTenantSetting 'TenantSetting' = [for ts in filter(tenantSettings, t => !empty(t.?parent ?? '')): {
+  name: ts.name
+  enabled: ts.enabled
+  enabledSecurityGroups: ts.?enabledSecurityGroups
+  excludedSecurityGroups: ts.?excludedSecurityGroups
+  delegateToWorkspace: ts.?delegateToWorkspace
+  delegateToCapacity: ts.?delegateToCapacity
+  delegateToDomain: ts.?delegateToDomain
+  properties: ts.?properties
+  dependsOn: [
+    tenantSetting
+  ]
 }]
 
 output domainIds array = [for i in range(0, length(domains)): domain[i].id]

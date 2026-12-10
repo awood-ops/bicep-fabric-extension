@@ -38,9 +38,12 @@ $header = @'
 //     the value yourself.
 //   - Settings with enabledSecurityGroups carry <placeholder> values on purpose. Fill them in or
 //     the deploy fails, which is preferable to silently enabling something tenant-wide.
-//   - The five Advanced networking settings are deliberately absent. Private Link is the most
-//     disruptive change in Fabric and needs its own sequenced rollout, not a line in a bulk apply.
-//     See "What stops working under Private Link" in the guidance.
+//   - Entries marked DEPENDS ON are commented out because their parent setting is off, and Fabric
+//     rejects any update to a child while its parent is off. Entries with a parent key deploy after
+//     the rest. See "Dependencies and prerequisites" in the guidance.
+//   - The two tenant-wide networking settings (Private Link, public access block) are deliberately
+//     absent. Private Link is the most disruptive change in Fabric and needs its own sequenced
+//     rollout, not a line in a bulk apply. See "What stops working under Private Link" in the guidance.
 //   - Postures are a defensible default for a governed tenant holding non-public data, not a
 //     verdict. Review against your own risk tolerance before applying.
 using 'main.bicep'

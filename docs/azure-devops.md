@@ -158,3 +158,8 @@ jobs:
 4. Run the pipeline by hand from `main`. Expect `check` to go green and, on a tenant that has moved
    since the baseline, `propose` to open a PR whose description lists Microsoft metadata only.
 5. Run it from any other branch and confirm the Branch control check rejects it before the job starts.
+
+**If runs are slow, look at the queue first.** An organisation with a single parallel job runs `check`
+and `propose`, and any other pipeline, one after another, so most of a slow run is usually time spent
+waiting for an agent rather than Fabric API limits. Compare queue time with run time in the job logs
+before tuning anything else.

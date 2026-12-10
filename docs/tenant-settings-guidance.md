@@ -75,7 +75,7 @@ Where data leaves. Worth the most scrutiny of any group.
 | `ElevatedGuestsTenant` | Guests can browse and request access to content | **Off** | Broadens guest visibility from "what they were given" to "what exists". |
 | `AllowGuestLookup` | Guests appear in people-pickers | **Off** | Reduces accidental external sharing. Users can still share by full email if intended. |
 | `EmailSubscriptionsToB2BUsers` | Guests can use email subscriptions | **Off** | Recurring automated delivery to external identities. |
-| `EmailSubscriptionsToExternalUsers` | Subscriptions to non-directory external addresses | **Off** | Delivery to addresses with no identity governance at all. |
+| `EmailSubscriptionsToExternalUsers` | Subscriptions to non-directory external addresses | **Off** | Delivery to addresses with no identity governance at all. Depends on `EmailSubscriptionsToB2BUsers`: with that off, external subscriptions are off too and Fabric rejects any update to this one, so the baseline leaves it out. |
 | `EmailSubscriptionTenant` | Users can set up email subscriptions | **On** | Default. Attachments and images render in the subscriber's own security context (RLS applies), and delivery outside the directory is governed separately by the two external subscription settings above, both off. |
 | `ExportToExcelSetting` | Export visual/report data to Excel | **On (scoped)** | Blanket export blocks tend to get worked around. Prefer sensitivity labels + DLP over a flat ban. |
 | `ExportToCsv` | Export to .csv | **On (scoped)** | Note: labels are **not** enforced on .csv/.txt export paths, making this a genuine label-bypass route. |
@@ -99,6 +99,11 @@ Where data leaves. Worth the most scrutiny of any group.
 ## Advanced networking
 
 Small group, disproportionate leverage. These are how the tenant is reached.
+
+The baseline manages the three workspace-level settings and leaves the two tenant-wide ones out. The
+workspace-level ones only let workspace admins *add* restrictions to their own workspaces, so turning
+them on loosens nothing. Private Link and the public access block change how everyone reaches the
+tenant, so they belong in their own sequenced change, not a bulk deploy.
 
 | Setting | What it does | Preferred | Why |
 | --- | --- | --- | --- |
@@ -195,9 +200,9 @@ Who can automate against the tenant, and how much they see.
 | Setting | What it does | Preferred | Why |
 | --- | --- | --- | --- |
 | `AllowServicePrincipalsUseReadAdminAPIs` | SPs can call read-only admin APIs | **On (scoped)** | Required for automated governance/inventory. Grants read of *all* metadata including user names and emails, so scope tightly to one automation group. |
-| `AllowServicePrincipalsUseWriteAdminAPIs` | SPs can call update admin APIs | **On (scoped)** | Needed for declarative tenant management (this repo). Full admin write, the most privileged setting here. One dedicated SP, one group, no humans. |
+| `AllowServicePrincipalsUseWriteAdminAPIs` | SPs can call update admin APIs | **On (scoped)** | Needed for declarative tenant management (this repo). Full admin write, the most privileged setting here. One dedicated SP, one group, no humans. The same identity also needs `AllowServicePrincipalsUseReadAdminAPIs`, because listing settings before an update is a read-only admin API call: without it, deploys fail with `InsufficientScopes`. |
 | `AdminApisIncludeDetailedMetadata` | Admin APIs return table/column names | **Off unless needed** | Widens what a compromised automation identity can harvest. Enable only if your catalogue needs it. |
-| `AdminApisIncludeExpressions` | Admin APIs return DAX and M expressions | **Off unless needed** | Query logic often embeds connection details and business rules. |
+| `AdminApisIncludeExpressions` | Admin APIs return DAX and M expressions | **Off unless needed** | Query logic often embeds connection details and business rules. Appears to depend on `AdminApisIncludeDetailedMetadata` (inferred, not yet confirmed), so the baseline leaves it out while that one is off. |
 | `ServicePrincipalAccessGlobalAPIs` | SPs can create workspaces, connections, pipelines | **On (scoped)** | Core CI/CD enabler. Scope to deployment identities. |
 | `ServicePrincipalAccessPermissionAPIs` | SPs can call Fabric public APIs | **On (scoped)** | As above. |
 | `AllowServicePrincipalsCreateAndUseProfiles` | SP profiles for multi-tenant apps | **Off unless needed** | Only relevant to embedded multi-tenancy scenarios. |
@@ -214,7 +219,7 @@ The classification layer. If these are off, label-driven controls elsewhere have
 
 | Setting | What it does | Preferred | Why |
 | --- | --- | --- | --- |
-| `EimInformationProtectionEdit` | Users can apply sensitivity labels | **On** | The foundation. WAF: "Enforce the use of sensitivity labels on all content." Requires Purview prerequisites first. |
+| `EimInformationProtectionEdit` | Users can apply sensitivity labels | **On** | The foundation. WAF: "Enforce the use of sensitivity labels on all content." Requires published Purview sensitivity labels first: without them the update returns `Unauthorized`, which is a missing prerequisite, not a permissions problem. Parent of the four settings below and `BlockProtectedLabelSharingToEntireOrg`. |
 | `EimInformationProtectionDataSourceInheritanceSetting` | Inherit labels from data sources | **On** | Classification should follow the data, not depend on a user remembering. |
 | `EimInformationProtectionDownstreamInheritanceSetting` | Apply labels to downstream content | **On** | Prevents label laundering, where an unlabelled report is derived from labelled data. |
 | `EimInformationProtectionWorkspaceAdminsOverrideAutomaticLabelsSetting` | Workspace admins can override auto-labels | **Off** | Override defeats automatic classification. Enable only with a genuine false-positive problem. |
@@ -279,7 +284,7 @@ The controlling question is **data residency**, not whether AI is "safe".
 | `AllowUserDataProcessedByAiServicesOutOfGeo` | Same, for Azure AI services | **Off where residency is a requirement** | Consistency with the above. |
 | `CopilotCapacitySetupPermissionSwitch` | Designate Copilot capacities | **On** | Default. Lets billing for Copilot be consolidated on one capacity. Capacity admins then see item names tied to user Copilot activity, so keep that role tightly held. |
 | `ImmersiveTenantAdminSwitch` | Standalone cross-item Copilot (preview) | **Off unless piloting** | Preview; broadens Copilot's reach across items. |
-| `PreppedForCopilotContentDiscovery` | Only approved items in standalone Copilot | **On** | Constrains Copilot to curated, quality-checked items. Cheap guardrail. |
+| `PreppedForCopilotContentDiscovery` | Only approved items in standalone Copilot | **On** | Constrains Copilot to curated, quality-checked items. Cheap guardrail. Appears to depend on `ImmersiveTenantAdminSwitch` (inferred), so it's only deployable once standalone Copilot is piloted; turn both on together. |
 | `MicrosoftFoundryTelemetry` | Agent metadata to Microsoft Foundry | **Off unless needed** | Sends metadata to an App Insights resource possibly outside your region/boundary. |
 | `AllowA365Observability` | Operations Agent data to Agent 365 (preview) | **Off unless needed** | Same class of cross-boundary processing. |
 | `EnableOpenAISubprocessor` | Copilot, AI agents and other AI experiences powered by OpenAI as a Microsoft subprocessor | **Off unless needed** | Off by default. Moves model processing from Azure OpenAI to OpenAI-operated models, which Microsoft lists as outside FedRAMP High, PCI DSS, HITRUST and SOC 1 coverage. If a feature needs it, scope to the same pilot group as `EnableAOAI`. |
@@ -375,7 +380,7 @@ Largely functional. Defaults are reasonable; decide on use case.
 | `WebModelingTenantSwitch` | Edit semantic models in the service | **On** | Default. Editing is limited to users with write permission on the model, and it's audited. Teams that want source-controlled models can use Git integration alongside it. |
 | `EnableReassignDataDomainSwitch` | Admins override workspace domain assignment | **On** | Administrative flexibility, admin-only. |
 | `AllowFreeTrial` | Users can start Fabric trials | **On** | Microsoft's licensing planning: "Generally, don't disable trials. Restricting trials might encourage users to seek workarounds." Disable only with significant cost concerns or a licence approval process. |
-| `EmailSecurityGroupsOnOutage` / `InProductOutageNotification` | Outage notifications | **On** | Free operational awareness. The baseline carries a placeholder mail-enabled security group that fails the deploy until you set a monitored one. |
+| `EmailSecurityGroupsOnOutage` / `InProductOutageNotification` | Outage notifications | **On** | Free operational awareness. The baseline carries a placeholder mail-enabled security group that fails the deploy until you set a monitored one. It must be an existing mail-enabled security group: a user mailbox returns `BadRequest`. |
 | `FabricGAWorkloads` | Users can create Fabric items | **On (scoped)** | The master switch for Fabric item creation. |
 | Preview item types (`OntologyPreview`, `DigitalOperationsPreview`, `EventDefinitionTenantSwitch`, `MLModelEndpointsTenantSwitch`, `RTHAnomalyDetectionTenantSwitch`) | Enable preview workloads | **Off by default** | Enable individually as evaluated. Preview terms apply, and preview features change without the usual guarantees. |
 | `EnableAnonymousDataAccessForFabricApps` | Anonymous data access for Fabric Apps | **Off** | Unauthenticated internet users querying your data. Treat with the same seriousness as Publish to web. |
@@ -405,9 +410,42 @@ Largely functional. Defaults are reasonable; decide on use case.
 
 ---
 
+## Dependencies and prerequisites
+
+Some settings can only be changed while another one is on. Updating a child while its parent is off
+fails with `DependentTenantSettingUpdateBlocked`, even when the update is to switch the child off, and
+the error doesn't say which parent is the problem. So a deploy has to apply parents first, and leave a
+child alone entirely while its parent is off. With the parent off, Fabric treats the child as off anyway.
+
+`scripts/baseline.json` records these as a `parent` field. The generator emits children with a
+`parent` key, `main.bicep` deploys them in a second loop that waits for every other setting, and a child
+whose parent the baseline doesn't turn on is emitted commented out.
+
+| Child | Parent | Status |
+| --- | --- | --- |
+| `EmailSubscriptionsToExternalUsers` | `EmailSubscriptionsToB2BUsers` | Confirmed. Not `EmailSubscriptionTenant`, as you might expect: Microsoft's export and sharing docs say external subscriptions switch off when B2B subscriptions are off. |
+| `EimInformationProtectionDataSourceInheritanceSetting` | `EimInformationProtectionEdit` | Confirmed |
+| `EimInformationProtectionDownstreamInheritanceSetting` | `EimInformationProtectionEdit` | Confirmed |
+| `EimInformationProtectionWorkspaceAdminsOverrideAutomaticLabelsSetting` | `EimInformationProtectionEdit` | Confirmed |
+| `EimInformationProtectionDefaultLabelDomainSetting` | `EimInformationProtectionEdit` | Confirmed |
+| `BlockProtectedLabelSharingToEntireOrg` | `EimInformationProtectionEdit` | Confirmed |
+| `AdminApisIncludeExpressions` | `AdminApisIncludeDetailedMetadata` | Inferred, not yet confirmed |
+| `PreppedForCopilotContentDiscovery` | `ImmersiveTenantAdminSwitch` | Inferred, not yet confirmed |
+
+Some settings also need something in place outside Fabric before they'll accept an update:
+
+- **`EimInformationProtectionEdit` needs published Purview sensitivity labels.** Without them the update
+  returns `Unauthorized`. Until the labels exist, leave it out of the deploy, and its five children with
+  it.
+- **`EmailSecurityGroupsOnOutage` needs an existing mail-enabled security group** in `EmailList`. A user
+  mailbox returns `BadRequest`.
+- **The deploy identity needs both admin API settings**, read as well as write (see below).
+
+---
+
 ## Applying this
 
-Four practical notes.
+Practical notes from deploying the baseline end to end.
 
 **Sequence the networking changes.** `BlockAccessFromPublicNetworks` before a working Private Link
 locks everyone out, including the admin making the change. Prove the private path first.
@@ -416,11 +454,46 @@ locks everyone out, including the admin making the change. Prove the private pat
 nearly always better than `On`. The Bicep model in this repo expresses that directly through
 `enabledSecurityGroups`.
 
+**Scope to personas, not a group per setting.** One group per on-scoped setting gets unwieldy fast
+(18 or more groups, each needing an owner and a membership process). A handful of persona groups, each
+standing for a kind of person and mapped to its settings, is easier to run and to explain:
+
+| Persona group | Settings |
+| --- | --- |
+| `fabric-builders` | `FabricGAWorkloads`, `CreateAppWorkspaces`, `GitIntegrationTenantSwitch`, `LyraDesktopTenantSwitch`, `LogAnalyticsAttachForWorkspaceAdmins` |
+| `report-authors` | `CustomVisualsTenant`, `StorytellingTenant` |
+| `data-exporters` | `ExportToExcelSetting`, `ExportToCsv`, `ExportToWord`, `ExportToImage`, `ExportToMHTML`, `ExportToXML`, `LiveConnection` |
+| `content-stewards` | `CertifyDatasets`, `AllowEndorsementMasterDataSwitch`, `PublishContentPack` |
+| `ai-users` | `EnableAOAI` |
+
+The service principal settings stay on their own dedicated groups, never a persona: one for read-only
+admin APIs, one for write, one for the public APIs. If workspaces are vended rather than created by
+hand, point `CreateAppWorkspaces` at the platform team instead of `fabric-builders`.
+
+Two rules go with this. An on-scoped setting with no group yet stays **off**; it never falls back to
+the whole organisation. And narrowing a setting that's on for everyone today to an empty or unfilled
+group takes the feature away from everyone, so fill the persona groups *before* the first deploy.
+
 **Treat this as drift detection, not a one-off.** New settings appear regularly. The first capture found
 189; a week later 6 were no longer returned, leaving 187. The Well-Architected guidance is to compare live configuration against a
 baseline and alert on deviation; `scripts/get-tenant-settings.ps1` plus the checked-in
 `deploy/tenant-settings.baseline.bicepparam` is how that works here, with `scripts/baseline.json` holding the posture for each setting so this document's recommendations are machine-readable rather than prose only.
 `.github/workflows/check-tenant-settings.yml` runs that comparison weekly and opens a PR when anything moves.
+
+**Bring an existing tenant in without changing it.** A brownfield tenant has months of hand-made
+decisions in it. Make the first deploy a no-op: leave out every setting whose posture isn't agreed yet,
+and carry each setting's existing groups across (including any automation identities on the admin API
+settings) so nothing is narrowed. Once that deploys clean, remove the exclusions in small waves, each
+one a reviewable change with a named owner.
+
+**Read the plan for real changes, not the count.** A what-if or plan count overstates what will change,
+because property ordering and similar noise show up as differences. For each run, report the settings
+that actually change, name the groups being added and removed, and call out anything going from *on for
+the whole organisation* today to *specific groups* after, since that's the change that removes access.
+
+**Allow for propagation on the admin API settings.** A change to `AllowServicePrincipalsUseReadAdminAPIs`
+or `AllowServicePrincipalsUseWriteAdminAPIs` can take up to about 15 minutes to reach the API. A deploy
+that grants its own identity access and immediately uses it will fail in the meantime.
 
 **Give the drift check its own read-only identity.** Detection should not depend on the identity it
 is watching. The workflow signs in as a dedicated service principal with no API permissions and no
@@ -429,9 +502,13 @@ nothing else, so it can read every setting but change none. Reusing the extensio
 identity would hand full admin write to a scheduled job that only needs to read. Setup is in the
 README under *Catching new settings automatically*.
 
-A deploy **replaces** each setting's `enabledSecurityGroups` list rather than adding to it. When you
-deploy `AllowServicePrincipalsUseReadAdminAPIs`, list the drift check's group alongside any others,
-or the deploy silently removes its access and the next weekly run fails on authorisation. That
+A deploy **replaces** each setting's `enabledSecurityGroups` list rather than adding to it. That matters
+most on the two admin API settings, because removing a group there breaks automation rather than a
+person's feature. When you deploy `AllowServicePrincipalsUseReadAdminAPIs`, list the drift check's group,
+the deploy identity's group, and any existing automation's groups (inventory, scanners, monitoring)
+alongside each other, or the deploy silently removes their access. In a brownfield tenant, check who is
+on both settings today before the first deploy. For the drift check, the next weekly run fails on
+authorisation. That
 failure is loud by design (the workflow treats any exit other than clean or drift as an error), but
 it is easier to avoid than to diagnose.
 

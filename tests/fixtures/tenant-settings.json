@@ -1,0 +1,17 @@
+{
+  "tenantSettings": [
+    { "settingName": "AChildOfOn", "title": "Child of a parent that is on", "enabled": true, "canSpecifySecurityGroups": false, "tenantSettingGroup": "Test" },
+    { "settingName": "ChildOfDecide", "title": "Child of an undecided parent", "enabled": false, "canSpecifySecurityGroups": false, "tenantSettingGroup": "Test" },
+    { "settingName": "ChildOfOff", "title": "Child of a parent that is off", "enabled": false, "canSpecifySecurityGroups": false, "tenantSettingGroup": "Test", "delegateToWorkspace": true },
+    { "settingName": "Networking", "title": "Tenant-wide networking", "enabled": false, "canSpecifySecurityGroups": false, "tenantSettingGroup": "Test" },
+    { "settingName": "NewSetting", "title": "Not in the posture map", "enabled": true, "canSpecifySecurityGroups": false, "tenantSettingGroup": "Test" },
+    { "settingName": "ParentOff", "title": "Parent that is off", "enabled": true, "canSpecifySecurityGroups": false, "tenantSettingGroup": "Test" },
+    { "settingName": "Scoped", "title": "Scoped setting", "enabled": true, "canSpecifySecurityGroups": true, "tenantSettingGroup": "Test",
+      "enabledSecurityGroups": [ { "graphId": "9f3c0a52-real-tenant-group-id", "name": "Real tenant group" } ] },
+    { "settingName": "ScopedChild", "title": "Scoped child of a scoped parent", "enabled": false, "canSpecifySecurityGroups": true, "tenantSettingGroup": "Test" },
+    { "settingName": "Undecided", "title": "Undecided parent", "enabled": true, "canSpecifySecurityGroups": false, "tenantSettingGroup": "Test" },
+    { "settingName": "WithProperty", "title": "Setting with a typed property", "enabled": true, "canSpecifySecurityGroups": false, "tenantSettingGroup": "Test",
+      "properties": [ { "name": "Days", "value": "7", "type": "Integer" } ] },
+    { "settingName": "ZParentOn", "title": "Parent that is on, sorted after its child", "enabled": false, "canSpecifySecurityGroups": false, "tenantSettingGroup": "Test" }
+  ]
+}

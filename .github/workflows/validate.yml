@@ -1,0 +1,69 @@
+name: Validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Build and test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read          # checkout
+    env:
+      # Bicep isn't covered by Dependabot: bump both together, and the checksum from the release asset.
+      BICEP_VERSION: v0.49.2
+      BICEP_SHA256: 0ab9de90c2493f206f8281bae74f9ee2d5ed3605548dab1adf41fef185e1f7c5
+      PESTER_VERSION: 5.9.2
+      POWERSHELL_YAML_VERSION: 0.4.12
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install Bicep
+        run: |
+          curl -sSLo "$RUNNER_TEMP/bicep" "https://github.com/Azure/bicep/releases/download/$BICEP_VERSION/bicep-linux-x64"
+          echo "$BICEP_SHA256  $RUNNER_TEMP/bicep" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/bicep"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      # deploy/bicepconfig.json points at extension/bin/bicep-ext-fabric, so the template only compiles
+      # once the extension is built and published there.
+      - name: Build the extension
+        run: |
+          dotnet publish extension --configuration release -r linux-x64 -o "$RUNNER_TEMP/publish"
+          bicep publish-extension --bin-linux-x64 "$RUNNER_TEMP/publish/bicep-ext-fabric" --target extension/bin/bicep-ext-fabric --force
+
+      # No credentials anywhere in this job: compiling never touches a tenant.
+      - name: Compile
+        run: |
+          mkdir -p "$RUNNER_TEMP/bicep-build"
+          bicep build deploy/main.bicep --outfile "$RUNNER_TEMP/bicep-build/main.json"
+          bicep build-params deploy/tenant-settings.baseline.bicepparam --outfile "$RUNNER_TEMP/bicep-build/params.json"
+
+      - name: Pester
+        shell: pwsh
+        run: |
+          Install-Module Pester -RequiredVersion $env:PESTER_VERSION -Scope CurrentUser -Force -SkipPublisherCheck
+          Install-Module powershell-yaml -RequiredVersion $env:POWERSHELL_YAML_VERSION -Scope CurrentUser -Force
+          Import-Module Pester -RequiredVersion $env:PESTER_VERSION
+          $config = New-PesterConfiguration
+          $config.Run.Path = 'tests'
+          $config.Run.Exit = $true
+          $config.Output.Verbosity = 'Detailed'
+          $env:BICEP_BUILD_DIR = Join-Path $env:RUNNER_TEMP 'bicep-build'
+          Invoke-Pester -Configuration $config
