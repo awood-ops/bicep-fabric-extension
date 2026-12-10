@@ -113,8 +113,11 @@ Describe 'No tenant data in the repository' {
         $found = foreach ($f in $Files) {
             foreach ($m in [regex]::Matches((Get-Content (Join-Path $RepoRoot $f) -Raw), $Guid)) {
                 $g = $m.Value.ToLowerInvariant()
-                $placeholder = ($g -replace '-', '').ToCharArray() | Select-Object -Unique
-                if ($g -notin $AllowedGuids -and $placeholder.Count -gt 2 -and $g -notmatch '^0{8}-0{4}-0{4}-0{4}') { "${f}: $g" }
+                # Placeholders: mostly zeros (24 or more of 32 digits) or at most two distinct characters.
+                # A real, randomly generated ID essentially never looks like either.
+                $digits = $g -replace '-', ''
+                $placeholder = ($digits -replace '[^0]', '').Length -ge 24 -or @($digits.ToCharArray() | Select-Object -Unique).Count -le 2
+                if ($g -notin $AllowedGuids -and -not $placeholder) { "${f}: $g" }
             }
         }
         $found | Should -BeNullOrEmpty -Because 'object, tenant and app IDs are tenant data; use placeholders'
@@ -152,7 +155,7 @@ Describe 'Drift check output' {
 
         # A tenant with enough settings to pass the truncation guard, one of them new, on, scoped to a real-looking
         # group, delegated and carrying a property value: everything the public summary must not repeat.
-        $secretGroup = '7d1e5c3a-9b2f-4e8d-a6c4-2f0b8e9d1c7a'
+        $secretGroup = [guid]::NewGuid().ToString()   # random, so no ID-shaped literal sits in the repo
         $settings = @(1..60 | ForEach-Object {
             [pscustomobject]@{ settingName = "Known$_"; title = "Known $_"; enabled = $true; canSpecifySecurityGroups = $false; tenantSettingGroup = 'Test' }
         })
