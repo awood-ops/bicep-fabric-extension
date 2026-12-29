@@ -226,6 +226,12 @@ param tenantSettings = [
     enabled: false
     delegateToCapacity: false
   }
+  // Fabric data agents can also send user-level usage data for observability in Application Insights
+  // DECIDE - no default recommended.
+  // {
+  //   name: 'ApplicationInsightsTracesWithUserContent'
+  //   enabled: false
+  // }
   // Push apps to end users
   {
     name: 'AppPush'
@@ -442,7 +448,7 @@ param tenantSettings = [
     name: 'DatabaseAgentTenant'
     enabled: false
   }
-  // Users can access the Database hub (preview)
+  // Users can access the Database hub
   {
     name: 'DatabaseHubTenant'
     enabled: true
@@ -973,6 +979,13 @@ param tenantSettings = [
     name: 'OracleSSO'
     enabled: false
   }
+  // HorizonDB database (preview)
+  // DECIDE - no default recommended.
+  // {
+  //   name: 'PgSQLDbNativeTenant'
+  //   enabled: false
+  //   delegateToCapacity: false
+  // }
   // Workspace admins can turn on monitoring for their workspaces (preview)
   {
     name: 'PlatformMonitoringTenantSetting'
@@ -985,6 +998,12 @@ param tenantSettings = [
   //   name: 'PolicySetTenantSwitch'
   //   enabled: false
   //   delegateToCapacity: false
+  // }
+  // Users can set up Power BI notifications using Power Automate
+  // DECIDE - no default recommended.
+  // {
+  //   name: 'PowerAutomateIntegrationModal'
+  //   enabled: false
   // }
   // Create and use Scorecards
   {
